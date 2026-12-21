@@ -1,0 +1,187 @@
+"""Read models for the UI: account rows, dashboard statistics and import history."""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from sqlalchemy import func, select
+
+from app.database.models import (
+    Account,
+    AccountAssessment,
+    CleanupHistory,
+    ImportSession,
+    ProtectedAccount,
+)
+from app.database.session import Database
+
+
+@dataclass
+class AccountRow:
+    id: int
+    username: str
+    display_name: str | None
+    is_following: bool
+    is_follower: bool
+    followed_at: datetime | None
+    review_state: str
+    protected: bool
+    activity_status: str = "unknown"
+    activity_confidence: str | None = None
+    last_activity_at: datetime | None = None
+    last_activity_type: str | None = None
+    activity_reasons: list[str] = field(default_factory=list)
+    suspicion_level: str = "insufficient_evidence"
+    suspicion_score: float = 0.0
+    suspicion_reasons: list[str] = field(default_factory=list)
+    category: str = "insufficient_evidence"
+    actionable: bool = False
+    priority: int = 0
+    recommendation_reasons: list[str] = field(default_factory=list)
+    bio: str | None = None
+    external_url: str | None = None
+    profile_observed_at: datetime | None = None
+
+    @property
+    def follows_back(self) -> bool:
+        return self.is_follower
+
+
+@dataclass
+class DashboardStats:
+    following: int = 0
+    followers: int = 0
+    mutual: int = 0
+    non_followers: int = 0
+    fans: int = 0  # follow you, you don't follow them
+    protected: int = 0
+    activity: Counter[str] = field(default_factory=Counter)
+    suspicion: Counter[str] = field(default_factory=Counter)
+    categories: Counter[str] = field(default_factory=Counter)
+    review_states: Counter[str] = field(default_factory=Counter)
+    queue_size: int = 0
+    awaiting_manual_unfollow: int = 0
+    cleanups_completed: int = 0
+    last_import_at: datetime | None = None
+    last_import_source: str | None = None
+    imports: int = 0
+
+
+@dataclass
+class ImportHistoryRow:
+    id: int
+    started_at: datetime
+    source_name: str
+    source_type: str
+    status: str
+    following: int
+    followers: int
+    new_accounts: int
+    duplicates_removed: int
+    invalid_records: int
+    warnings: list[str]
+    error: str | None
+
+
+class QueryService:
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def accounts(self, ids: Iterable[int] | None = None, *, following_only: bool = False
+                 ) -> list[AccountRow]:
+        with self.db.session() as s:
+            protected = set(s.scalars(select(ProtectedAccount.username)))
+            stmt = select(Account, AccountAssessment).outerjoin(
+                AccountAssessment, AccountAssessment.account_id == Account.id
+            )
+            id_list = None if ids is None else list(ids)
+            if id_list is not None:
+                stmt = stmt.where(Account.id.in_(id_list))
+            if following_only:
+                stmt = stmt.where(Account.is_following.is_(True))
+            rows: list[AccountRow] = []
+            for a, asmt in s.execute(stmt.order_by(Account.username)):
+                row = AccountRow(
+                    a.id, a.username, a.display_name, a.is_following, a.is_follower,
+                    a.followed_at, a.review_state, a.username in protected,
+                    bio=a.bio, external_url=a.external_url,
+                    profile_observed_at=a.profile_observed_at,
+                )
+                if asmt is not None:
+                    row.activity_status = asmt.activity_status
+                    row.activity_confidence = asmt.activity_confidence
+                    row.last_activity_at = asmt.last_activity_at
+                    row.last_activity_type = asmt.last_activity_type
+                    row.activity_reasons = list(asmt.activity_reasons or [])
+                    row.suspicion_level = asmt.suspicion_level
+                    row.suspicion_score = asmt.suspicion_score
+                    row.suspicion_reasons = list(asmt.suspicion_reasons or [])
+                    row.category = asmt.category
+                    row.actionable = asmt.actionable
+                    row.priority = asmt.priority
+                    row.recommendation_reasons = list(asmt.recommendation_reasons or [])
+                rows.append(row)
+            if id_list is not None:  # preserve caller's ordering (queue priority)
+                order = {i: n for n, i in enumerate(id_list)}
+                rows.sort(key=lambda r: order.get(r.id, 0))
+            return rows
+
+    def account(self, account_id: int) -> AccountRow | None:
+        rows = self.accounts([account_id])
+        return rows[0] if rows else None
+
+    def non_follower_usernames(self) -> list[str]:
+        with self.db.session() as s:
+            return list(s.scalars(
+                select(Account.username)
+                .where(Account.is_following.is_(True), Account.is_follower.is_(False))
+                .order_by(Account.username)
+            ))
+
+    def dashboard(self, queue_size: int = 0, awaiting: int = 0) -> DashboardStats:
+        st = DashboardStats(queue_size=queue_size, awaiting_manual_unfollow=awaiting)
+        with self.db.session() as s:
+            for following, follower, state in s.execute(
+                select(Account.is_following, Account.is_follower, Account.review_state)
+            ):
+                st.following += following
+                st.followers += follower
+                st.mutual += following and follower
+                st.non_followers += following and not follower
+                st.fans += follower and not following
+                st.review_states[state] += 1
+            for act, sus, cat in s.execute(
+                select(AccountAssessment.activity_status, AccountAssessment.suspicion_level,
+                       AccountAssessment.category)
+                .join(Account, Account.id == AccountAssessment.account_id)
+                .where(Account.is_following.is_(True))
+            ):
+                st.activity[act] += 1
+                st.suspicion[sus] += 1
+                st.categories[cat] += 1
+            st.protected = s.scalar(select(func.count(ProtectedAccount.id))) or 0
+            st.cleanups_completed = s.scalar(select(func.count(CleanupHistory.id))) or 0
+            st.imports = s.scalar(
+                select(func.count(ImportSession.id)).where(ImportSession.status == "success")
+            ) or 0
+            last = s.scalar(
+                select(ImportSession).where(ImportSession.status == "success")
+                .order_by(ImportSession.started_at.desc()).limit(1)
+            )
+            if last:
+                st.last_import_at = last.finished_at or last.started_at
+                st.last_import_source = last.source_name
+        return st
+
+    def import_history(self) -> list[ImportHistoryRow]:
+        with self.db.session() as s:
+            return [
+                ImportHistoryRow(i.id, i.started_at, i.source_name, i.source_type, i.status,
+                                 i.following_count, i.followers_count, i.new_accounts,
+                                 i.duplicates_removed, i.invalid_records,
+                                 list(i.warnings or []), i.error)
+                for i in s.scalars(select(ImportSession).order_by(ImportSession.started_at.desc()))
+            ]

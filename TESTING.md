@@ -1,0 +1,56 @@
+# Testing
+
+## Running
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+pytest                     # everything (UI tests run headless via QT_QPA_PLATFORM=offscreen)
+pytest -m "not browser"    # skip tests that launch a real browser
+pytest tests/test_whitelist.py -v
+ruff check .
+```
+
+Real-browser tests launch **headless** Edge/Chromium against a local HTTP server. They never
+contact Instagram. If no browser can be launched, they are skipped (not failed).
+
+## Latest result
+
+| Date | Python | Result | Lint |
+|---|---|---|---|
+| 2026-12-21 | 3.11.9 (Windows 11) | **119 passed**, 0 failed, 0 skipped (incl. 4 real-browser tests on Edge) | ruff: all checks passed |
+
+## Coverage map (spec section 16 → tests)
+
+| Requirement | Test(s) |
+|---|---|
+| Import JSON | `test_importer.py::test_zip_import_new_and_old_formats`, `test_old_following_format_with_value`, `test_json_files_selected_individually_detected_by_content` |
+| Import ZIP | `test_zip_import_new_and_old_formats`, `test_unsafe_zip_member_paths_are_skipped`, `test_zip_bomb_ratio_is_skipped`, `test_not_a_zip_raises` |
+| Import HTML | `test_html_export`, `test_json_preferred_over_html_when_both_present` |
+| Malformed files | `test_malformed_json_is_reported_not_crashing`, `test_no_relationship_data_raises`, `test_relationships.py::test_failed_import_is_recorded` |
+| Duplicate usernames | `test_duplicates_are_removed_with_normalization`, `test_directory_import_and_multiple_follower_pages` |
+| Missing records | `test_records_without_usernames_are_counted`, `test_relationships.py::test_partial_reimport_keeps_missing_list` |
+| Non-followers A,B,C,D vs A,C → B,D | `test_relationships.py::test_non_followers_following_minus_followers` |
+| Post 365d + Story 2d → recently active | `test_activity.py::test_old_post_but_recent_story_is_recently_active` |
+| Reel 5d → recently active | `test_activity.py::test_recent_reel_is_recently_active` |
+| No observable content → insufficient evidence (unless historical evidence) | `test_no_observable_content_is_insufficient_evidence`, `test_no_visible_content_now_but_historical_evidence_is_inactive`, `test_no_observations_is_unknown` |
+| Missing story ≠ inactivity | `test_missing_story_data_is_not_evidence_of_inactivity`, `test_stale_checks_are_not_adequate_evidence` |
+| Whitelisted account meeting all conditions excluded | `test_whitelist.py::test_protected_account_meeting_all_conditions_excluded_from_queue` (+ 5 more defence-in-depth tests) |
+| Protection overrides every rule | `test_decision_engine.py::test_protection_overrides_every_combination` (all 64 combinations) |
+| No profile photo alone → insufficient evidence | `test_suspicion.py::test_no_profile_photo_alone_is_insufficient_evidence`, `test_all_weak_signals_never_make_an_account_suspicious` |
+| Review: approve/reject/skip/protect/complete/history | `test_review.py` (9 tests incl. persistence across restart) |
+| Browser launches / profile opens / navigation / failure | `test_browser.py` (4 real-browser + 5 unit tests) |
+| Database: versioning, constraints, rollback, backup/restore, delete-all | `test_database.py` |
+| UI pages render, review flow, import flow, filters | `test_ui.py` (pytest-qt) |
+| Demo mode isolation | `test_ui.py::test_cli_bootstrap_demo_and_real_are_separate`, `test_observations_and_demo.py::test_demo_seed_runs_real_pipeline` |
+
+## Fixtures
+All fixtures are synthetic and generated in code (`tests/conftest.py`, `app/services/demo.py`).
+No real export or real username is stored in the repository.
+
+## Manual test checklist (before a release)
+- [ ] `python -m app --demo`: every page loads, the dashboard numbers match the tables
+- [ ] Import a real export ZIP (locally, never committed): the counts match Instagram
+- [ ] Browser Review: launch, open a profile, next/previous, close the window, then open again
+- [ ] Approve, unfollow manually on Instagram, confirm, and check that it appears in Cleanup History
+- [ ] Backup, delete all data, restore
+- [ ] Built `InstaClean.exe` starts on a machine without Python

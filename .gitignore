@@ -1,0 +1,51 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Packaging ---
+build/
+dist/
+*.spec.bak
+
+# --- PRIVATE USER DATA: never commit ---
+# Runtime data directory (databases, backups, logs, browser profile, settings)
+data/*
+!data/.gitkeep
+# Generated exports (may contain real usernames)
+exports/*
+!exports/.gitkeep
+# Any SQLite database anywhere
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+# Instagram "Download Your Information" archives / extracted folders
+instagram-*.zip
+instagram-*/
+*_instagram_export*/
+# Browser profiles / Playwright state
+browser_profile/
+playwright-state*.json
+storage_state*.json
+# Secrets / environment
+.env
+.env.*
+*.pem
+*.key
+# Personal screenshots (put sanitized demo screenshots in docs/screenshots/)
+screenshots-private/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

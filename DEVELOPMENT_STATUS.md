@@ -1,0 +1,89 @@
+# InstaClean — Development Status
+
+**Target MVP date:** Friday, 25 December 2026
+**Last updated:** Monday, 21 December 2026 (Day 1)
+
+## Environment (inspected 2026-12-21)
+| Item | Finding | Decision |
+|---|---|---|
+| OS | Windows 11 Pro | target platform |
+| Python | CPython **3.11.9** only (msys2 has a MinGW 3.12 that cannot install PySide6 wheels) | project venv on 3.11; code is 3.11/3.12 compatible (`requires-python >=3.11`). Spec asked for 3.12+: see *Open items*. |
+| Git | 2.53, folder **not** a repository | not initialised — commands provided to the owner |
+| Existing files | empty folder | no conflicts |
+| Browser | Microsoft Edge installed | Playwright uses `channel="msedge"`; no browser download needed |
+
+## Milestone board
+
+Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned · ❌ blocked/descoped
+
+### P0 — Essential
+| Feature | Status | Notes |
+|---|---|---|
+| Project structure, config, settings | ✅ | `app/core` |
+| Database schema v1, migrations, transactions | ✅ | `app/database` |
+| Backup / restore / delete-all | ✅ | SQLite backup API, validated restore |
+| Instagram import: JSON / ZIP / folder / HTML | ✅ | safe ZIP reading, old + 2024+ formats |
+| Username normalization, dedupe, validation | ✅ | |
+| Import statistics & history, re-import snapshot | ✅ | |
+| Non-follower detection | ✅ | |
+| Whitelist (add/remove/bulk/export/search/notes) | ✅ | enforced in 3 layers |
+| Activity observation model + classification | ✅ | posts/reels/stories independent |
+| Suspicion assessment | ✅ | weak signals capped |
+| Decision engine | ✅ | deterministic + reasons |
+| Review workflow (approve/reject/skip/protect/complete/reset) | ✅ | approval ≠ unfollow |
+| Cleanup history + review log | ✅ | |
+
+### P1 — Important
+| Feature | Status | Notes |
+|---|---|---|
+| Desktop UI — all 11 pages | 🟡 | functional styling only (design system = Prompt 2) |
+| Browser-assisted review | 🟡 | navigation + manual observation entry; real-browser tests use local pages |
+| CSV exports | ✅ | formula-injection safe |
+
+### P2 — Portfolio
+| Feature | Status | Notes |
+|---|---|---|
+| Demo mode (synthetic, separate DB) | ✅ | runs real importer on a synthetic ZIP |
+| PyInstaller build | ✅ | `dist/InstaClean/` (243 MB one-folder); exe verified to start in demo mode |
+| README, TESTING, CHANGELOG, PORTFOLIO_CHECKLIST, docs/GITHUB.md | ✅ | first drafts; refine Friday |
+| Screenshots (demo data only) | ⏳ | owner to capture from demo mode |
+
+## Test status
+2026-12-21: **119 passed, 0 failed, 0 skipped** (`pytest`), including 4 real-browser tests
+(headless Edge, local pages). `ruff check .` clean. See TESTING.md.
+
+## Not yet verified (honest gaps)
+* Browser Review against **live instagram.com** (only local pages tested so far): to do Wed 23.
+* Import of a **real** Instagram export from this account: owner to try locally (never commit it).
+* Packaged exe on a machine without Python.
+
+## Day plan vs. actual
+| Day | Planned | Actual |
+|---|---|---|
+| Mon 21 | env, architecture, DB, data models | ✅ all of that **plus** importer, engines, services, 11-page UI, browser controller, demo mode, exe build (ahead of plan) |
+| Tue 22 | import, comparison, whitelist, unit tests | owner tests a real export locally → fix any format variants found; more importer fixtures |
+| Wed 23 | activity, suspicion, decision, browser foundation | live browser review session on instagram.com; review-speed improvements (keyboard shortcuts) |
+| Thu 24 | UI, review center, history, integration tests | UI usability pass, bug fixing, prepare for Prompt 2 design system |
+| Fri 25 | final testing, demo, packaging, docs | screenshots, final test run, release notes, rebuild exe |
+
+## Bugs found & fixed today
+1. HTML import accepted `help.instagram.com` links as usernames → restricted to profile hosts
+   (regression test added).
+2. Review queue lost priority order because Qt auto-sorted by username → tables start unsorted
+   (regression test added).
+3. Observation form rendered with black background in Browser Review → stylesheet fix.
+4. Encoding corruption introduced by a PowerShell rewrite in `review_service.py` → repaired;
+   `.gitattributes` added.
+
+## Known issues / risks
+* Instagram's export format changes without notice — parser is tolerant, but new variants
+  may need fixtures. HTML exports: dates are not parsed (usernames only).
+* Instagram may require login to view profiles and may rate-limit heavy manual browsing; the app
+  deliberately does nothing to work around this.
+* Python 3.12 not installed on this machine (see below).
+
+## Open items for the owner
+1. Optional: install CPython 3.12 (`winget install Python.Python.3.12`) and recreate the venv
+   to match the spec's 3.12+ requirement. Code is already compatible.
+2. Run Git commands from the delivery report (I do not commit or push).
+3. Approve the MIT license draft before publishing.

@@ -1,0 +1,160 @@
+# InstaClean
+
+**Local-first Windows desktop app for Instagram account intelligence and user-controlled cleanup.**
+
+InstaClean imports Instagram's official *Download Your Information* export, shows who doesn't
+follow you back, classifies activity from evidence you actually observed (posts, Reels **and**
+Stories), flags spam-like accounts with explainable indicators, and guides you through a
+review workflow, while **you** stay in control of every unfollow.
+
+> ⚠️ InstaClean never unfollows anyone, never logs in for you, never scrapes, and never touches
+> Instagram's private APIs. It is an analysis and to-do tool. You perform any unfollow yourself
+> on Instagram.
+
+<!-- Screenshots: capture from demo mode only (python -m app --demo) -->
+| Dashboard | Review Center | Browser Review |
+|---|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Review](docs/screenshots/review.png) | ![Browser](docs/screenshots/browser.png) |
+
+## Features
+
+- **Official export import**: ZIP (read in place, never extracted), extracted folder,
+  or individual JSON/HTML files. Handles old and 2024+ export layouts, multi-page follower
+  files, duplicates, invalid records and your own username. Import history and re-import
+  snapshots are included.
+- **Non-follower detection**: Following − Followers with consistent username normalization,
+  plus search, filters, sorting and CSV export.
+- **Evidence-based activity analysis**: posts, Reels and Stories are evaluated independently.
+  A Story from 2 days ago makes an account *recently active* even if its last photo is a year
+  old. Missing data is never treated as inactivity, and no "last active" dates are invented.
+  Configurable threshold (default 30 days).
+- **Suspicious-account assessment**: explainable scoring (spam bio language, URL shorteners,
+  raw-IP and abused-TLD links, reviewer-observed patterns). It is kept separate from activity.
+  A missing photo, few followers or no posts are never enough on their own.
+- **Protected accounts**: a permanent whitelist with reasons, notes, search, bulk import and
+  export. It is enforced in the decision engine, in the queue query and in every review action.
+- **Deterministic decision engine**: categories are *Non-follower*, *Potentially inactive*,
+  *Both*, *Potentially suspicious*, *Recently active*, *Insufficient evidence* and *Protected*,
+  each with written reasons.
+- **Review Center**: approve, reject, skip, protect, or return an account to the queue.
+  Approval is only a to-do item. The account moves to "completed" only after you confirm you
+  unfollowed it yourself.
+- **Browser Review**: a visible Edge/Chrome window (Playwright) that steps through
+  profiles while you record what you see. It only navigates: it never clicks, types or reads
+  page content.
+- **Cleanup history and review log**: a full audit trail, exportable to CSV.
+- **Local data management**: backup and restore, delete all data, privacy-conscious logs.
+- **Demo mode**: a separate synthetic dataset that runs through the real import pipeline.
+
+## Architecture
+
+```
+app/
+  core/        enums, errors, settings, username normalization, validated input schemas
+  importers/   safe export sources (zip/dir/files) + tolerant JSON/HTML parser
+  database/    SQLAlchemy models, sessions, schema migrations, backup/restore
+  services/    pure engines (activity, suspicion, decision) + transactional services
+  browser/     Playwright controller on a worker thread, URL policy, review navigator
+  ui/          PySide6 main window and pages
+tests/         unit, integration, pytest-qt UI and optional real-browser tests
+```
+
+The critical logic (activity, suspicion and decisions) is pure, deterministic functions, so it
+can be tested exhaustively. See [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) for the data
+flow, schema and safety rules.
+
+## Tech stack
+
+Python 3.11+ (3.12 recommended) · PySide6 · SQLAlchemy 2 + SQLite · Pydantic 2 · Playwright ·
+pytest + pytest-qt · Ruff · PyInstaller
+
+## Installation (from source, Windows)
+
+```powershell
+git clone https://github.com/anasrashid369/instaclean.git
+cd instaclean
+py -3.12 -m venv .venv        # or: python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Browser Review uses your installed **Microsoft Edge** by default. To use Playwright's bundled
+Chromium instead, run `python -m playwright install chromium` and choose it in Settings.
+
+## Usage
+
+```powershell
+python -m app            # your real data (stored in .\data, git-ignored)
+python -m app --demo     # synthetic demo data in .\data\demo
+python -m app --demo --reset-demo
+```
+
+1. **Get your export.** In Instagram go to *Accounts Center → Your information and
+   permissions → Download your information*. Select *Followers and following* and choose
+   format **JSON**.
+2. **Import Data.** Select the downloaded ZIP.
+3. **Non-Followers / Following.** Explore, filter and export.
+4. **Browser Review or Activity Analysis.** Open profiles and record what you see: the age of
+   the newest post, Reel and Story, or "none visible", plus an optional profile review.
+5. **Review Center.** Approve, reject, skip or protect each recommendation.
+6. **Unfollow manually** on Instagram, then click **"I unfollowed manually — confirm"**.
+7. **Cleanup History** keeps the record.
+
+## Demo
+
+`python -m app --demo` generates around 120 synthetic accounts (all named `demo.*`). It writes
+them as an Instagram-format ZIP and imports it through the production importer. It then adds
+synthetic observations, protected accounts and review history. In demo mode, Browser Review
+opens local synthetic pages and never instagram.com.
+
+## Security and privacy
+
+- Everything stays on your machine. There is no account, no telemetry and no network calls
+  except the pages you open yourself in Browser Review.
+- No password collection, no cookie or session extraction, and no private API use.
+- ZIP files are read in memory with path-traversal, size, entry-count and zip-bomb guards.
+- Import history stores file names, not full paths. Logs contain counts and error types, and
+  @handles and profile URLs are redacted.
+- CSV exports neutralize spreadsheet formula injection.
+- **Settings → Delete all data** wipes every record and the browser profile.
+- The optional persistent browser profile lets you stay logged in inside InstaClean's own
+  browser window. It is stored locally under the data folder and InstaClean never reads it.
+
+## Testing
+
+```powershell
+pytest                     # all tests; real-browser tests skip if no browser is available
+pytest -m "not browser"    # skip real-browser tests
+ruff check .
+```
+
+See [TESTING.md](TESTING.md).
+
+## Building the Windows executable
+
+```powershell
+pyinstaller --noconfirm instaclean.spec
+# → dist\InstaClean\InstaClean.exe   (data stored in %LOCALAPPDATA%\InstaClean)
+```
+
+## Known limitations
+
+- Instagram doesn't expose last-login data. Activity reflects only the content you observed.
+- Observations are entered manually during review. Automated profile scraping is deliberately
+  out of scope (Instagram's Terms prohibit it).
+- HTML exports give usernames only. Follow dates are read from JSON exports.
+- Instagram may require login, or may limit heavy browsing. InstaClean doesn't work around this.
+- Export formats change without notice. The parser is tolerant, but new variants may need
+  updates.
+
+## Roadmap
+
+- Full visual design system (dark mode, icons, charts)
+- Observation templates and keyboard shortcuts for faster review
+- Diff view between two imports (new followers, people who unfollowed you)
+- Optional encrypted database at rest
+- Signed installer (MSIX/Inno Setup)
+
+## License
+
+MIT. See [LICENSE](LICENSE).
