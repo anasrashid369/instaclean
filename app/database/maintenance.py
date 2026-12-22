@@ -16,6 +16,7 @@ from app.database.models import (
     ActivityObservation,
     CleanupHistory,
     ImportSession,
+    PendingRequest,
     ProtectedAccount,
     ReviewRecord,
 )
@@ -98,6 +99,7 @@ def delete_all_data(db: Database, *, browser_profile: Path | None = None) -> Non
             ActivityObservation,
             AccountModel,
             ProtectedAccount,
+            PendingRequest,
             ImportSession,
         ):
             s.execute(delete(model))

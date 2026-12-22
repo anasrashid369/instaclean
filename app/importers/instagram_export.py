@@ -34,6 +34,10 @@ _FOLLOWERS_NAME = re.compile(r"^followers(_\d+)?\.(json|html?)$", re.I)
 _FOLLOWING_NAME = re.compile(r"^following(_\d+)?\.(json|html?)$", re.I)
 _PROFILE_NAME = re.compile(r"^personal_information\.json$", re.I)
 _LEGACY_NAME = re.compile(r"^connections\.json$", re.I)
+# Requests *you* sent that were not accepted yet. ``recent_follow_requests`` is a different
+# list (recently sent, accepted or not) and is deliberately not matched.
+_PENDING_NAME = re.compile(r"^pending_follow_requests(_\d+)?\.(json|html?)$", re.I)
+_PENDING_KEY = "relationships_follow_requests_sent"
 _MAX_TIMESTAMP = 4102444800  # 2100-01-01
 _MS_THRESHOLD = 100_000_000_000  # larger values are millisecond timestamps
 _KEY_KIND: dict[str, ListKind] = {
@@ -65,6 +69,8 @@ class ParsedExport:
     following: dict[str, Relationship] = field(default_factory=dict)
     has_followers: bool = False
     has_following: bool = False
+    pending: dict[str, Relationship] = field(default_factory=dict)
+    has_pending: bool = False
     own_username: str | None = None
     own_display_name: str | None = None
     files_used: list[str] = field(default_factory=list)
@@ -172,6 +178,35 @@ def _legacy_connections(data: Any) -> dict[ListKind, tuple[list[Relationship], i
                 rels.append(Relationship(name, _iso(when)))
         out[kind] = (rels, invalid)  # type: ignore[index]
     return out
+
+
+def _pending_entries(data: Any) -> list[Any] | None:
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if str(key).lower() == _PENDING_KEY and isinstance(value, list):
+                return value
+    return None
+
+
+def _pending_to_relationship(entry: Any) -> Relationship | None:
+    """2025+ exports: ``{"label_values": [{"label": "Username", "value": ...}, {"label":
+    "URL", ...}], "timestamp": ...}``; older ones use the ``string_list_data`` shape."""
+    if isinstance(entry, dict) and isinstance(entry.get("label_values"), list):
+        by_label: dict[str, Any] = {}
+        for lv in entry["label_values"]:
+            if isinstance(lv, dict) and isinstance(lv.get("label"), str):
+                by_label.setdefault(lv["label"].strip().lower(), lv.get("value"))
+        ts = _ts(entry.get("timestamp"))
+        for raw in (by_label.get("username"),
+                    username_from_url(by_label["url"]) if isinstance(by_label.get("url"), str)
+                    else None):
+            name = normalize_username(raw) if isinstance(raw, str) else None
+            if name:
+                return Relationship(name, ts)
+        return None
+    return _entry_to_relationship(entry)
 
 
 def _entry_to_relationship(entry: Any) -> Relationship | None:
@@ -288,6 +323,8 @@ def parse_source(source: ExportSource) -> ParsedExport:
 
     collected: dict[ListKind, list[Relationship]] = {"followers": [], "following": []}
     json_kinds_found: set[ListKind] = set()
+    pending: list[Relationship] = []
+    pending_json = False
 
     def add(kind: ListKind, rels: list[Relationship], invalid: int, fname: str) -> None:
         collected[kind].extend(rels)
@@ -319,6 +356,25 @@ def parse_source(source: ExportSource) -> ParsedExport:
             if not legacy:
                 result.warnings.append(f"unrecognised structure skipped: {base}")
             continue
+        if _PENDING_NAME.match(base):
+            try:
+                pdata = json.loads(_decode(source.read(fname)))
+            except ValueError:
+                result.warnings.append(f"malformed JSON skipped: {base}")
+                continue
+            pentries = _pending_entries(pdata)
+            if pentries is None:
+                result.warnings.append(f"unrecognised structure skipped: {base}")
+                continue
+            for entry in pentries:
+                rel = _pending_to_relationship(entry)
+                if rel is None:
+                    result.invalid_records += 1
+                else:
+                    pending.append(rel)
+            result.has_pending = pending_json = True
+            result.files_used.append(fname)
+            continue
         if name_kind is None and len(files) > 1 and source.kind != "files":
             continue  # unrelated file inside a full export
         try:
@@ -346,6 +402,20 @@ def parse_source(source: ExportSource) -> ParsedExport:
 
     unparsed_dates = 0
     for fname in html_files:
+        if _PENDING_NAME.match(PurePosixPath(fname).name):
+            if pending_json:
+                continue
+            try:
+                prels, pinvalid, bad_dates = _html_relationships(_decode(source.read(fname)))
+            except Exception:
+                result.warnings.append(f"could not parse HTML: {PurePosixPath(fname).name}")
+                continue
+            unparsed_dates += bad_dates
+            pending.extend(prels)
+            result.invalid_records += pinvalid
+            result.has_pending = True
+            result.files_used.append(fname)
+            continue
         kind = _classify_name(fname)
         if kind is None or kind in json_kinds_found:
             continue  # prefer JSON when both formats are present
@@ -372,8 +442,16 @@ def parse_source(source: ExportSource) -> ParsedExport:
                     existing.timestamp = rel.timestamp
                 continue
             target[rel.username] = rel
+    for rel in pending:
+        if rel.username == result.own_username:
+            continue
+        existing = result.pending.get(rel.username)
+        if existing is None:
+            result.pending[rel.username] = rel
+        elif existing.timestamp is None or (rel.timestamp and rel.timestamp > existing.timestamp):
+            existing.timestamp = rel.timestamp  # keep the newest request date
 
-    if not result.has_followers and not result.has_following:
+    if not (result.has_followers or result.has_following or result.has_pending):
         raise ExportImportError(
             "No followers or following data was found. Select the Instagram export ZIP, "
             "its extracted folder, or the followers/following JSON or HTML files."

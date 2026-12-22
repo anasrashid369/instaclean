@@ -51,6 +51,9 @@ review workflow, while **you** stay in control of every unfollow.
   marks a profile that won't open, and `Esc` stops. It shows live progress and pace, warns at a
   configurable daily soft limit, skips profiles that return an HTTP error, and pauses on a login
   or checkpoint page. It never clicks anything on Instagram.
+- **Pending follow requests**: every request you sent that hasn't been accepted, newest first,
+  with how long it has been waiting. Open each profile, cancel it on Instagram yourself, then
+  press `Ctrl+Enter` to mark it and move to the next one.
 - **Cleanup history and review log**: a full audit trail, exportable to CSV.
 - **Local data management**: backup and restore, delete all data, privacy-conscious logs.
 - **Demo mode**: a separate synthetic dataset that runs through the real import pipeline.
@@ -150,6 +153,8 @@ pyinstaller --noconfirm instaclean.spec
 
 ## Known limitations
 
+- The Following count can be higher than the one on your Instagram profile: the export still
+  lists accounts that were later deactivated or deleted, and the file doesn't say which.
 - Instagram doesn't expose last-login data. Activity reflects only the content you observed.
 - Observations are entered manually during review. Automated profile scraping is deliberately
   out of scope (Instagram's Terms prohibit it).

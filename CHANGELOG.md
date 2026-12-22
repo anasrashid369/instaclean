@@ -4,6 +4,14 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- **Pending Requests** page: follow requests you sent that were not accepted yet, read from
+  `pending_follow_requests` (2025+ `label_values` format, older format and HTML), listed newest
+  first with how long each has been waiting. Open profile (Ctrl+O), "Cancelled on Instagram ✓
+  & next" (Ctrl+Enter), undo, filters and CSV export. You cancel on Instagram; InstaClean only
+  records it. Re-imports drop requests that are no longer pending and keep your marks.
+- Database schema v2 (`pending_requests` table), with an automatic in-place upgrade from v1.
+- Import summary explains why Following can be higher than the count on your profile
+  (Instagram's file still lists accounts deactivated or deleted later).
 - **Run mode**: an always-on-top panel for assisted *manual* cleanup of the approved list, with
   Space/S/P/F/R/Esc shortcuts, live progress, seconds per account, a configurable daily
   soft-limit warning (Settings), auto-skip on HTTP errors and a pause on login or checkpoint

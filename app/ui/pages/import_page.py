@@ -99,6 +99,12 @@ class ImportPage(Page):
                 f"New accounts: {report.new_accounts} · Duplicates removed: "
                 f"{report.duplicates_removed} · Invalid records: {report.invalid_records}",
             ]
+            if report.pending_requests is not None:
+                lines.append(f"Follow requests you sent that are still pending: "
+                             f"{report.pending_requests} (see Pending Requests)")
+            lines.append("<span style='color:#6b7280'>Note: Instagram's file can still list "
+                         "accounts that were later deactivated or deleted, so Following may be "
+                         "higher than the count on your profile.</span>")
             lines += [f"⚠ {w}" for w in report.warnings]
             self.result.setText("<br>".join(lines))
         else:

@@ -50,7 +50,7 @@ def _entry_following(username: str, ts: int) -> dict:
 
 def write_synthetic_export(
     path: Path, following: list[str], followers: list[str], *, own_username: str = "demo.me",
-    now: datetime | None = None, seed: int = 7,
+    now: datetime | None = None, seed: int = 7, pending: list[str] | None = None,
 ) -> Path:
     """Write a ZIP that mirrors the structure of an Instagram DYI JSON export."""
     rng = random.Random(seed)
@@ -71,8 +71,15 @@ def write_synthetic_export(
         zf.writestr("personal_information/personal_information/personal_information.json",
                     json.dumps({"profile_user": [{"string_map_data": {
                         "Username": {"value": own_username}, "Name": {"value": "Demo User"}}}]}))
-        zf.writestr(f"{root}/pending_follow_requests.json",
-                    json.dumps({"relationships_follow_requests_sent": []}))
+        # 2025+ shape: label_values with Username/URL, timestamp on the entry.
+        prng = random.Random(seed + 1)
+        zf.writestr(f"{root}/pending_follow_requests.json", json.dumps([
+            {"timestamp": base - prng.randint(0, 900) * 86400 - prng.randint(0, 86399),
+             "media": [], "label_values": [
+                 {"label": "URL", "value": f"https://www.instagram.com/{u}"},
+                 {"label": "Name", "value": ""},
+                 {"label": "Username", "value": u}]}
+            for u in (pending or [])], indent=1))
     return path
 
 
@@ -84,8 +91,16 @@ def seed_demo(ctx, *, seed: int = 42, size: int = 120) -> dict[str, int]:  # typ
     following = pool[:size]
     mutual = rng.sample(following, k=int(size * 0.55))
     fans = pool[size:]
+    prng = random.Random(seed + 1)  # separate stream: keeps the main demo data unchanged
+    taken = set(pool)
+    pending: list[str] = []
+    while len(pending) < max(5, size // 5):
+        name = f"demo.req_{prng.choice(_ADJ)}_{prng.choice(_NOUN)}{prng.randint(1, 99)}"
+        if name not in taken:
+            taken.add(name)
+            pending.append(name)
     zip_path = write_synthetic_export(ctx.paths.root / "demo_export.zip", following,
-                                      mutual + fans, now=now, seed=seed)
+                                      mutual + fans, now=now, seed=seed, pending=pending)
     report = ctx.importer.import_paths(zip_path)
     if not report.ok:
         raise RuntimeError(f"demo import failed: {report.error}")

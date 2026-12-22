@@ -15,6 +15,7 @@ from app.database.models import Account, ImportSession
 from app.database.session import Database
 from app.importers.instagram_export import ParsedExport, parse_export
 from app.services.analysis_service import AnalysisService
+from app.services.pending_service import sync_pending
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +30,7 @@ class ImportReport:
     new_accounts: int = 0
     duplicates_removed: int = 0
     invalid_records: int = 0
+    pending_requests: int | None = None  # None = export had no pending-requests file
     warnings: list[str] = field(default_factory=list)
     error: str | None = None
 
@@ -130,6 +132,17 @@ class ImportService:
                     "they stay out of the review queue."
                 )
 
+            pending_count: int | None = None
+            if parsed.has_pending:
+                sync = sync_pending(s, parsed.pending, session_id)
+                pending_count = sync.listed
+                if sync.stale_cancelled:
+                    warnings.append(
+                        f"{sync.stale_cancelled} follow request(s) you marked as cancelled are "
+                        "still listed as pending in this export (it may predate the "
+                        "cancellation); they keep your 'cancelled' mark."
+                    )
+
             self.analysis.recompute_in(s)
 
             following = sum(1 for a in existing.values() if a.is_following)
@@ -155,5 +168,6 @@ class ImportService:
             session_id, "success", followers=len(parsed.followers),
             following=len(parsed.following), non_followers=non_followers,
             new_accounts=new_count, duplicates_removed=parsed.duplicates_removed,
-            invalid_records=parsed.invalid_records, warnings=warnings,
+            invalid_records=parsed.invalid_records, pending_requests=pending_count,
+            warnings=warnings,
         )

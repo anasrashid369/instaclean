@@ -57,7 +57,7 @@ ReviewService: queue = actionable ∧ following ∧ state∈{pending,skipped} �
                                                               └► cleanup_history row
 ```
 
-## 4. Database schema (v1)
+## 4. Database schema (v2)
 
 | Table | Purpose | Key constraints / indexes |
 |---|---|---|
@@ -69,6 +69,7 @@ ReviewService: queue = actionable ∧ following ∧ state∈{pending,skipped} �
 | `protected_accounts` | whitelist (username, reason, note) — not FK, may precede import | `username` UNIQUE |
 | `review_records` | append-only audit log of every review action | FK SET NULL; idx (`account_id`,`created_at`) |
 | `cleanup_history` | confirmed manual unfollows with snapshot of reasons | FK SET NULL; idx `username`, `completed_at` |
+| `pending_requests` (v2) | follow requests you sent, not yet accepted: date, your "cancelled" mark, whether the latest export still lists it | `username` UNIQUE; idx `requested_at` |
 
 * All datetimes are timezone-aware UTC via the `UTCDateTime` type (naive datetimes rejected).
 * SQLite pragmas: `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=NORMAL`.

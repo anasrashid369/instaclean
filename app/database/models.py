@@ -186,6 +186,22 @@ class ReviewRecord(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
+class PendingRequest(Base):
+    """A follow request *you* sent that the other account had not accepted at export time."""
+
+    __tablename__ = "pending_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(30), unique=True, index=True)
+    requested_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | cancelled
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # False once a newer export no longer lists it (accepted, declined or withdrawn).
+    in_latest_export: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_import_id: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class CleanupHistory(Base):
     __tablename__ = "cleanup_history"
 

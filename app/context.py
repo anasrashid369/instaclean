@@ -10,6 +10,7 @@ from app.database.session import Database
 from app.services.analysis_service import AnalysisService
 from app.services.import_service import ImportService
 from app.services.observation_service import ObservationService
+from app.services.pending_service import PendingRequestService
 from app.services.query_service import QueryService
 from app.services.review_service import ReviewService
 from app.services.whitelist_service import WhitelistService
@@ -29,6 +30,7 @@ class AppContext:
         self.reviews = ReviewService(self.db, self.analysis)
         self.observations = ObservationService(self.db, self.analysis)
         self.queries = QueryService(self.db)
+        self.pending = PendingRequestService(self.db)
 
     @classmethod
     def open(cls, root: Path, *, demo: bool = False) -> AppContext:

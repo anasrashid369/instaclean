@@ -12,19 +12,24 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.errors import DatabaseVersionError
-from app.database.models import Base, SchemaMeta
+from app.database.models import Base, PendingRequest, SchemaMeta
 
 log = logging.getLogger(__name__)
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 2
 
 
 def _migrate_to_v1(session: Session) -> None:
     Base.metadata.create_all(session.connection())
 
 
+def _migrate_to_v2(session: Session) -> None:
+    """v2: pending follow requests you sent."""
+    Base.metadata.create_all(session.connection(), tables=[PendingRequest.__table__])
+
+
 # version -> migration that upgrades from (version - 1). Append-only.
-MIGRATIONS: dict[int, Callable[[Session], None]] = {1: _migrate_to_v1}
+MIGRATIONS: dict[int, Callable[[Session], None]] = {1: _migrate_to_v1, 2: _migrate_to_v2}
 
 
 class Database:
