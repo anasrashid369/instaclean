@@ -301,3 +301,69 @@ def test_run_mode_without_approved_accounts(demo_window, monkeypatch):
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: shown.append(a))
     demo_window.browser_page.start_run()
     assert shown and demo_window.browser_page.run_window is None
+
+
+# ---------------------------------------------------------------- observation templates
+def _form(demo_window):
+    demo_window.go("browser")
+    page = demo_window.browser_page
+    page.auto_open.setChecked(False)
+    return page, page.form
+
+
+def test_seen_row_without_age_is_refused(demo_window):
+    page, form = _form(demo_window)
+    aid = page.nav.current
+    before = demo_window.ctx.observations.list_for(aid)
+    form._rows[ContentType.POST][0].setCurrentIndex(1)  # "Seen", age left blank
+    page.save_observation()
+    assert "Enter how many days ago" in page.form_status.text()
+    assert demo_window.ctx.observations.list_for(aid) == before  # nothing written
+
+
+def test_template_story_now_marks_recently_active(demo_window):
+    page, form = _form(demo_window)
+    aid = page.nav.current
+    form.template_buttons["story_now"].click()
+    page.save_observation()
+    assert demo_window.ctx.queries.account(aid).activity_status == "recently_active"
+
+
+def test_template_grid_seen_requires_ages(demo_window):
+    page, form = _form(demo_window)
+    form.apply_template("grid_seen")
+    combo_story = form._rows[ContentType.STORY][0]
+    assert combo_story.currentIndex() == 2  # none visible
+    page.save_observation()
+    assert "Enter how many days ago" in page.form_status.text()
+    form._rows[ContentType.POST][1].setValue(200)
+    form._rows[ContentType.REEL][1].setValue(180)
+    aid = page.nav.current
+    page.save_observation()
+    assert demo_window.ctx.queries.account(aid).activity_status == "potentially_inactive"
+
+
+def test_template_nothing_visible_is_not_inactivity(demo_window):
+    from app.core.enums import ObservationSource
+
+    page, form = _form(demo_window)
+    ctx = demo_window.ctx
+    fresh = next(i for i in page.nav.ids if ctx.queries.account(i).activity_status == "unknown")
+    page.nav.load(page.nav.ids, keep_current=fresh)
+    form.apply_template("nothing")
+    acts, profile = form.build(ObservationSource.BROWSER_REVIEW)
+    assert len(acts) == 3 and profile is None
+    assert all(a.content_at is None for a in acts)
+    page.save_observation()
+    # no dated content ever seen → insufficient evidence, never "inactive"
+    assert ctx.queries.account(fresh).activity_status == "insufficient_evidence"
+
+
+def test_template_private_and_reset(demo_window):
+    _page, form = _form(demo_window)
+    form.apply_template("private")
+    assert form.profile_box.isChecked() and form.private.currentData() is True
+    form.apply_template("story_now")  # templates replace, never merge
+    assert not form.profile_box.isChecked()
+    with pytest.raises(ValueError):
+        form.apply_template("bogus")

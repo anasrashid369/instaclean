@@ -10,10 +10,16 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
   pages. InstaClean still never clicks on Instagram.
 - `BrowserController.open_profile_checked` returns the HTTP status and final URL.
 - `ReviewService.completed_count_since`.
+- Observation templates ("Story up now", "Post + Reel seen, no Story", "Nothing visible",
+  "Private account"), with Alt+1–4 shortcuts. Templates never fill in an age you did not enter.
+- Browser Review shortcuts: Alt+←/→, Ctrl+O, Ctrl+S, Ctrl+Enter.
 - Importer: legacy `connections.json` (2018–2020) exports, millisecond timestamps, follow dates
   in HTML exports (English format; locale-independent parsing; unparsed dates reported).
 
 ### Fixed
+- Observation form: an untouched age field silently recorded "0 days ago", which could mark an
+  account as recently active. Age now starts blank ("age?"), and saving refuses until it is
+  entered.
 - Importer: a JSON file keyed `relationships_following_hashtags` (or any key merely *containing*
   `relationships_following`) could be read as the following list. Keys now match exactly.
 - Browser Review toolbar was too crowded, and its status text was cut off.

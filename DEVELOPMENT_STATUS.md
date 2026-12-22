@@ -1,7 +1,7 @@
 # InstaClean — Development Status
 
 **Target MVP date:** Friday, 25 December 2026
-**Last updated:** Tuesday, 22 December 2026 (Day 2)
+**Last updated:** Wednesday, 23 December 2026 (Day 3)
 
 ## Environment (inspected 2026-12-21)
 | Item | Finding | Decision |
@@ -50,7 +50,8 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Screenshots (demo data only) | ⏳ | owner to capture from demo mode |
 
 ## Test status
-2026-12-22: **142 passed, 0 failed, 0 skipped** (`pytest`), including 5 real-browser tests
+2026-12-23: **147 passed, 0 failed, 0 skipped**. `ruff` clean.
+2026-12-22: 142 passed, 0 failed, 0 skipped (`pytest`), including 5 real-browser tests
 (headless Edge, local pages). `ruff check .` clean. See TESTING.md.
 2026-12-21: 119 passed.
 
@@ -67,9 +68,14 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 |---|---|---|
 | Mon 21 | env, architecture, DB, data models | ✅ all of that **plus** importer, engines, services, 11-page UI, browser controller, demo mode, exe build (ahead of plan) |
 | Tue 22 | import, comparison, whitelist, unit tests | ✅ Run mode (moved up from Wed), importer variants (legacy `connections.json`, ms timestamps, HTML dates), exact-key bug fix, +23 tests. ⏳ owner still to try a real export locally |
-| Wed 23 | activity, suspicion, decision, browser foundation | live session on instagram.com (Browser Review + Run mode); fixes from the owner's real export; observation templates |
+| Wed 23 | activity, suspicion, decision, browser foundation | ✅ observation templates + shortcuts, "age?" correctness fix, +5 tests. ⏳ live instagram.com session needs the owner (their login): checklist in TESTING.md. ⏳ real-export results still not reported |
 | Thu 24 | UI, review center, history, integration tests | UI usability pass, bug fixing, prepare for Prompt 2 design system |
 | Fri 25 | final testing, demo, packaging, docs | screenshots, final test run, release notes, rebuild exe |
+
+## Bugs found & fixed (Wed 23)
+1. An untouched age field recorded "0 days ago", which could turn an account "recently active"
+   without evidence → blank "age?" and a refusal to save (tests added).
+2. The quick-fill row overflowed the form panel → 2×2 grid (found in screenshot review).
 
 ## Bugs found & fixed (Tue 22)
 1. Importer matched JSON keys by substring, so `relationships_following_hashtags` could be

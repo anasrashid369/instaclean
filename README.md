@@ -43,6 +43,8 @@ review workflow, while **you** stay in control of every unfollow.
 - **Browser Review**: a visible Edge/Chrome window (Playwright) that steps through
   profiles while you record what you see. It only navigates: it never clicks, types or reads
   page content.
+- **Fast observation entry**: quick-fill templates (Alt+1–4) and keyboard navigation
+  (Alt+←/→, Ctrl+O, Ctrl+S, Ctrl+Enter). A "Seen" row can't be saved without the age you saw.
 - **Run mode (assisted manual cleanup)**: a small always-on-top panel steps through your
   approved list. InstaClean opens each profile, **you** click Following → Unfollow on
   Instagram, then press `Space`, and the next profile opens. `S` skips, `P` protects, `F`
@@ -161,7 +163,6 @@ pyinstaller --noconfirm instaclean.spec
 ## Roadmap
 
 - Full visual design system (dark mode, icons, charts)
-- Observation templates for faster review
 - Diff view between two imports (new followers, people who unfollowed you)
 - Optional encrypted database at rest
 - Signed installer (MSIX/Inno Setup)

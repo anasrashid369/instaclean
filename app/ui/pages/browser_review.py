@@ -4,6 +4,7 @@ record what you saw, decide — and unfollow manually on Instagram yourself."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -133,6 +134,16 @@ class BrowserReviewPage(Page):
         right.addLayout(save_row)
         body.addLayout(right, 1)
         self.layout_.addLayout(body, 1)
+        keys = QLabel("Keys: Alt+← / Alt+→ previous / next · Ctrl+O open profile · Alt+1–4 "
+                      "quick fill · Ctrl+S save · Ctrl+Enter save & next")
+        keys.setObjectName("muted")
+        self.layout_.addWidget(keys)
+        # QShortcut only fires while this page is visible (its parent must be shown).
+        for seq, fn in (("Alt+Left", self.prev_btn.click), ("Alt+Right", self.next_btn.click),
+                        ("Ctrl+O", self.open_btn.click), ("Ctrl+S", self.save_observation),
+                        ("Ctrl+Return", self.save_next.click),
+                        ("Ctrl+Enter", self.save_next.click)):
+            QShortcut(QKeySequence(seq), self).activated.connect(fn)
 
     # ------------------------------------------------------------- data
     def _ids_for_source(self) -> list[int]:

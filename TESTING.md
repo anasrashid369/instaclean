@@ -17,7 +17,8 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 
 | Date | Python | Result | Lint |
 |---|---|---|---|
-| 2026-12-22 | 3.11.9 (Windows 11) | **142 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
+| 2026-12-23 | 3.11.9 (Windows 11) | **147 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
+| 2026-12-22 | 3.11.9 (Windows 11) | 142 passed, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
 | 2026-12-21 | 3.11.9 (Windows 11) | 119 passed, 0 failed, 0 skipped (incl. 4 real-browser tests on Edge) | ruff: all checks passed |
 
 ## Coverage map (spec section 16 → tests)
@@ -41,6 +42,7 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 | No profile photo alone → insufficient evidence | `test_suspicion.py::test_no_profile_photo_alone_is_insufficient_evidence`, `test_all_weak_signals_never_make_an_account_suspicious` |
 | Review: approve/reject/skip/protect/complete/history | `test_review.py` (9 tests incl. persistence across restart) |
 | Browser launches / profile opens / navigation / failure | `test_browser.py` (5 real-browser + 6 unit tests incl. HTTP status and login-wall detection) |
+| Observation templates, required age | `test_ui.py::test_template_*`, `test_seen_row_without_age_is_refused` |
 | Run mode (assisted manual cleanup) | `test_cleanup_run.py` (state machine, soft limit, today's count); `test_ui.py::test_run_mode_*` (confirm/skip/protect, 404 auto-skip, login-wall pause, failure streak pause, stale-state skip, soft-limit stop, empty list) |
 | Database: versioning, constraints, rollback, backup/restore, delete-all | `test_database.py` |
 | UI pages render, review flow, import flow, filters | `test_ui.py` (pytest-qt) |
@@ -55,6 +57,10 @@ No real export or real username is stored in the repository.
 - [ ] Import a real export ZIP (locally, never committed): the counts match Instagram
 - [ ] Browser Review: launch, open a profile, next/previous, close the window, then open again
 - [ ] Approve, unfollow manually on Instagram, confirm, and check that it appears in Cleanup History
+- [ ] **Live instagram.com (owner, logged in in InstaClean's browser):** open 5 profiles with
+      Browser Review; open a deleted or misspelled username and note whether Run mode
+      auto-skips it (HTTP 404) or you need F; log out and check that Run mode pauses with
+      "log in"
 - [ ] Run mode on 3+ approved accounts: Space / S / P / F / R / Esc each do what the button says;
       the dashboard updates live; the summary appears in the status bar
 - [ ] Backup, delete all data, restore
