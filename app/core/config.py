@@ -69,6 +69,8 @@ class AppSettings(BaseModel):
     observation_freshness_days: int = Field(14, ge=1, le=365)
     browser_channel: BrowserChannel = "msedge"
     browser_persistent_profile: bool = True
+    # Run mode warns (never blocks) once this many manual unfollows were confirmed today.
+    daily_unfollow_soft_limit: int = Field(100, ge=1, le=1000)
 
     @classmethod
     def load(cls, path: Path) -> AppSettings:

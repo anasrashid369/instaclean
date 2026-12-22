@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QTextBrowser,
@@ -20,11 +21,13 @@ from PySide6.QtWidgets import (
 from app.browser.controller import ReviewNavigator
 from app.core.enums import ObservationSource, ReviewAction, ReviewState
 from app.core.errors import InstaCleanError
+from app.services.cleanup_run import CleanupRun, RunSummary
 from app.ui.observation_form import ObservationForm
 from app.ui.pages.accounts import details_html
 from app.ui.pages.base import Page
 from app.ui.pages.review import MANUAL_NOTICE, confirm_manual_unfollow
-from app.ui.widgets import show_error, watch_future
+from app.ui.run_mode import RUN_INTRO, RunModeWindow, start_of_local_day
+from app.ui.widgets import confirm, show_error, watch_future
 
 SOURCES = [("Review queue", "queue"), ("Approved — awaiting manual unfollow", "approved"),
            ("All non-followers", "non_followers"), ("All accounts you follow", "following")]
@@ -46,17 +49,27 @@ class BrowserReviewPage(Page):
         self.source.currentIndexChanged.connect(lambda _i: self.reload(keep=False))
         self.launch_btn = QPushButton("Launch browser")
         self.launch_btn.clicked.connect(self.launch)
-        self.auto_open = QCheckBox("Open profile automatically when moving")
+        self.auto_open = QCheckBox("Auto-open profiles")
+        self.auto_open.setToolTip("Open the profile in the browser whenever you move to "
+                                  "another account")
         self.auto_open.setChecked(True)
         self.browser_status = QLabel("Browser not started")
         self.browser_status.setObjectName("muted")
+        self.run_btn = QPushButton("▶ Run mode (approved list)")
+        self.run_btn.setObjectName("primary")
+        self.run_btn.setToolTip("Step through approved accounts quickly: you unfollow on "
+                                "Instagram, press Space, and the next profile opens.")
+        self.run_btn.clicked.connect(self.start_run)
+        self.run_window: RunModeWindow | None = None
         top.addWidget(QLabel("Accounts:"))
         top.addWidget(self.source)
         top.addWidget(self.launch_btn)
+        top.addWidget(self.run_btn)
         top.addWidget(self.auto_open)
         top.addStretch(1)
-        top.addWidget(self.browser_status)
         self.layout_.addLayout(top)
+        self.browser_status.setWordWrap(True)
+        self.layout_.addWidget(self.browser_status)
 
         notice = QLabel(MANUAL_NOTICE + (" <i>Demo mode: profiles open as local synthetic "
                                          "pages, never instagram.com.</i>" if self.ctx.demo
@@ -190,6 +203,41 @@ class BrowserReviewPage(Page):
     def launch(self) -> None:
         self.browser_status.setText("Launching browser…")
         watch_future(self, self.win.browser().launch(), self._launched, self._browser_error)
+
+    def mark_browser_running(self) -> None:
+        self._launched(self.win.browser().active_channel or "browser")
+
+    # ------------------------------------------------------------- run mode
+    def start_run(self) -> None:
+        if self.run_window is not None:
+            self.run_window.raise_()
+            self.run_window.activateWindow()
+            return
+        ids = self.ctx.reviews.approved_account_ids()
+        if not ids:
+            QMessageBox.information(
+                self, "Run mode", "There are no approved accounts. Approve accounts in the "
+                "Review Center (or here) first.")
+            return
+        s = self.ctx.settings
+        today = self.ctx.reviews.completed_count_since(start_of_local_day())
+        if not confirm(self, "Start Run mode", RUN_INTRO.format(
+                today=today, limit=s.daily_unfollow_soft_limit, n=len(ids))):
+            return
+        run = CleanupRun(ids, confirmed_today_before=today,
+                         soft_daily_limit=s.daily_unfollow_soft_limit)
+        self.run_window = RunModeWindow(self.win, run)
+        self.run_window.finished.connect(self._run_finished)
+        self.run_btn.setEnabled(False)
+        self.run_window.start()
+
+    def _run_finished(self, summary: RunSummary) -> None:
+        self.run_window = None
+        self.run_btn.setEnabled(True)
+        self.run_status = f"Run mode finished: {summary.text()}."
+        self.browser_status.setText(self.run_status)
+        self.win.status(self.run_status)
+        self.win.data_changed()
 
     def _launched(self, channel: str) -> None:
         self.browser_status.setProperty("running", True)

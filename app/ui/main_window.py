@@ -136,6 +136,8 @@ class MainWindow(QMainWindow):
             self.browser_page.browser_status.setText("Browser not started")
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self.browser_page.run_window is not None:
+            self.browser_page.run_window.close()
         self.reset_browser()
         super().closeEvent(event)
 

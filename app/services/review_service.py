@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.core.enums import ReviewAction, ReviewState
@@ -184,6 +184,13 @@ class ReviewService:
                                  r.category, r.note, r.created_at)
                 for r in s.scalars(stmt)
             ]
+
+    def completed_count_since(self, since: datetime) -> int:
+        """Manual unfollows confirmed at or after ``since`` (for pacing warnings)."""
+        with self.db.session() as s:
+            return s.scalar(
+                select(func.count(CleanupHistory.id)).where(CleanupHistory.completed_at >= since)
+            ) or 0
 
     def cleanup_history(self) -> list[CleanupEntry]:
         with self.db.session() as s:

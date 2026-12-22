@@ -153,3 +153,151 @@ def test_import_page_runs_import(qtbot, tmp_path):
     assert page.history.model.rowCount() == 1
     assert ctx.queries.non_follower_usernames() == ["b", "d"]
     ctx.close()
+
+
+# ---------------------------------------------------------------- run mode
+class FakeBrowser:
+    """Stands in for BrowserController: records which profiles were opened."""
+
+    active_channel = "fake"
+
+    def __init__(self) -> None:
+        self.opened: list[str] = []
+        self.responses: dict[str, object] = {}
+
+    def open_profile_checked(self, username):
+        from concurrent.futures import Future
+
+        from app.browser.controller import NavResult
+
+        self.opened.append(username)
+        fut: Future = Future()
+        res = self.responses.get(username, NavResult(f"https://www.instagram.com/{username}/", 200))
+        if isinstance(res, BaseException):
+            fut.set_exception(res)
+        else:
+            fut.set_result(res)
+        return fut
+
+    def shutdown(self) -> None:
+        pass
+
+
+@pytest.fixture
+def run_setup(demo_window, monkeypatch):
+    ctx = demo_window.ctx
+    for aid in ctx.reviews.queue_account_ids()[:5]:
+        ctx.reviews.apply(aid, ReviewAction.APPROVE)
+    fake = FakeBrowser()
+    monkeypatch.setattr(demo_window, "browser", lambda: fake)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    demo_window.go("browser")
+    return demo_window, ctx, fake
+
+
+def _name(ctx, aid):
+    return ctx.queries.account(aid).username
+
+
+def test_run_mode_confirm_skip_protect(run_setup):
+    win, ctx, fake = run_setup
+    ids = ctx.reviews.approved_account_ids()
+    completed_before = len(ctx.reviews.cleanup_history())
+    page = win.browser_page
+    page.start_run()
+    rw = page.run_window
+    assert rw is not None and not page.run_btn.isEnabled()
+    assert fake.opened == [_name(ctx, ids[0])]
+    assert rw.username.text() == "@" + _name(ctx, ids[0])
+
+    rw.buttons["confirm"].click()  # user says: I unfollowed it myself
+    first = ctx.queries.account(ids[0])
+    assert first.review_state == ReviewState.COMPLETED and not first.is_following
+    hist = ctx.reviews.cleanup_history()
+    assert len(hist) == completed_before + 1 and hist[0].note == "confirmed in run mode"
+    assert fake.opened[-1] == _name(ctx, ids[1])  # next profile opened automatically
+
+    rw.buttons["skip"].click()
+    assert ctx.queries.account(ids[1]).review_state == ReviewState.APPROVED
+    rw.buttons["protect"].click()
+    assert ctx.queries.account(ids[2]).protected
+    assert ctx.whitelist.is_protected(_name(ctx, ids[2]))
+
+    rw.close()
+    assert page.run_window is None and page.run_btn.isEnabled()
+    assert "1 confirmed, 1 skipped, 1 protected" in page.run_status
+
+
+def test_run_mode_404_is_skipped_and_login_wall_pauses(run_setup):
+    from app.browser.controller import NavResult
+
+    win, ctx, fake = run_setup
+    ids = ctx.reviews.approved_account_ids()
+    a, b = _name(ctx, ids[0]), _name(ctx, ids[1])
+    fake.responses[a] = NavResult(f"https://www.instagram.com/{a}/", 404)
+    fake.responses[b] = NavResult("https://www.instagram.com/accounts/login/?next=x", 200)
+    page = win.browser_page
+    page.start_run()
+    rw = page.run_window
+    # 404 → recorded as "not opened", stays approved, next profile opens automatically
+    assert ctx.queries.account(ids[0]).review_state == ReviewState.APPROVED
+    assert "HTTP 404" in rw.last_event.text()
+    # login wall → paused: confirming is impossible until the profile is actually shown
+    assert "Paused" in rw.state.text() and not rw.buttons["confirm"].isEnabled()
+    rw.confirm()
+    assert ctx.queries.account(ids[1]).review_state == ReviewState.APPROVED
+    del fake.responses[b]  # user logged in themselves
+    rw.buttons["reopen"].click()
+    assert rw.buttons["confirm"].isEnabled()
+    rw.close()
+
+
+def test_run_mode_pauses_after_repeated_failures(run_setup):
+    from app.core.errors import InstaCleanError
+    from app.services.cleanup_run import RunOutcome
+
+    win, ctx, fake = run_setup
+    for aid in ctx.reviews.approved_account_ids():
+        fake.responses[_name(ctx, aid)] = InstaCleanError("navigation failed: offline")
+    page = win.browser_page
+    page.start_run()
+    rw = page.run_window
+    assert "Paused" in rw.state.text()
+    assert rw.run.count(RunOutcome.FAILED) == 2
+    assert len(fake.opened) == 3  # stopped trying instead of burning through the list
+    rw.close()
+
+
+def test_run_mode_skips_accounts_changed_elsewhere(run_setup):
+    win, ctx, fake = run_setup
+    ids = ctx.reviews.approved_account_ids()
+    page = win.browser_page
+    page.start_run()
+    rw = page.run_window
+    ctx.reviews.apply(ids[1], ReviewAction.RESET)  # changed in Review Center meanwhile
+    rw.buttons["skip"].click()
+    assert fake.opened[-1] == _name(ctx, ids[2])
+    rw.close()
+
+
+def test_run_mode_soft_limit_can_stop_the_run(run_setup, monkeypatch):
+    win, ctx, _fake = run_setup
+    ctx.settings.daily_unfollow_soft_limit = 1
+    page = win.browser_page
+    answers = iter([QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No])
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: next(answers))
+    before = len(ctx.reviews.cleanup_history())
+    page.start_run()
+    page.run_window.buttons["confirm"].click()  # reaches limit → asked → "No" stops
+    assert page.run_window is None
+    assert len(ctx.reviews.cleanup_history()) == before + 1
+
+
+def test_run_mode_without_approved_accounts(demo_window, monkeypatch):
+    ctx = demo_window.ctx
+    for aid in ctx.reviews.approved_account_ids():
+        ctx.reviews.apply(aid, ReviewAction.RESET)
+    shown = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: shown.append(a))
+    demo_window.browser_page.start_run()
+    assert shown and demo_window.browser_page.run_window is None

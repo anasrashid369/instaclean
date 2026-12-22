@@ -109,3 +109,23 @@ def test_browser_recovers_after_window_closed(browser, local_site):
 def test_browser_navigation_failure_is_reported(browser):
     with pytest.raises(InstaCleanError):
         browser.open_url("http://127.0.0.1:1/unreachable").result(timeout=60)
+
+
+@pytest.mark.browser
+def test_checked_open_reports_http_status(browser, local_site):
+    ok = browser.open_profile_checked("alice").result(timeout=30)
+    assert ok.status == 200 and not ok.http_error and not ok.login_wall
+    missing = browser.open_profile_checked("ghost").result(timeout=30)
+    assert missing.status == 404 and missing.http_error
+
+
+def test_login_wall_detection():
+    from app.browser.controller import NavResult
+    from app.browser.url_policy import is_login_wall
+
+    assert is_login_wall("https://www.instagram.com/accounts/login/?next=%2Falice%2F")
+    assert is_login_wall("https://www.instagram.com/challenge/abc/")
+    assert not is_login_wall("https://www.instagram.com/alice/")
+    assert not is_login_wall("https://evil.test/accounts/login/")  # only Instagram's own pages
+    assert not is_login_wall(None)
+    assert NavResult("file:///x.html", None).http_error is False

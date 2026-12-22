@@ -17,7 +17,8 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 
 | Date | Python | Result | Lint |
 |---|---|---|---|
-| 2026-12-21 | 3.11.9 (Windows 11) | **119 passed**, 0 failed, 0 skipped (incl. 4 real-browser tests on Edge) | ruff: all checks passed |
+| 2026-12-22 | 3.11.9 (Windows 11) | **142 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
+| 2026-12-21 | 3.11.9 (Windows 11) | 119 passed, 0 failed, 0 skipped (incl. 4 real-browser tests on Edge) | ruff: all checks passed |
 
 ## Coverage map (spec section 16 → tests)
 
@@ -25,7 +26,8 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 |---|---|
 | Import JSON | `test_importer.py::test_zip_import_new_and_old_formats`, `test_old_following_format_with_value`, `test_json_files_selected_individually_detected_by_content` |
 | Import ZIP | `test_zip_import_new_and_old_formats`, `test_unsafe_zip_member_paths_are_skipped`, `test_zip_bomb_ratio_is_skipped`, `test_not_a_zip_raises` |
-| Import HTML | `test_html_export`, `test_json_preferred_over_html_when_both_present` |
+| Import HTML | `test_html_export`, `test_json_preferred_over_html_when_both_present`, `test_html_export_dates_are_parsed_when_recognised`, `test_html_date_formats`, `test_html_date_rejects_invalid` |
+| Export format variants | `test_legacy_connections_json`, `test_millisecond_timestamps`, `test_similarly_named_lists_are_not_mistaken_for_following` |
 | Malformed files | `test_malformed_json_is_reported_not_crashing`, `test_no_relationship_data_raises`, `test_relationships.py::test_failed_import_is_recorded` |
 | Duplicate usernames | `test_duplicates_are_removed_with_normalization`, `test_directory_import_and_multiple_follower_pages` |
 | Missing records | `test_records_without_usernames_are_counted`, `test_relationships.py::test_partial_reimport_keeps_missing_list` |
@@ -38,7 +40,8 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 | Protection overrides every rule | `test_decision_engine.py::test_protection_overrides_every_combination` (all 64 combinations) |
 | No profile photo alone → insufficient evidence | `test_suspicion.py::test_no_profile_photo_alone_is_insufficient_evidence`, `test_all_weak_signals_never_make_an_account_suspicious` |
 | Review: approve/reject/skip/protect/complete/history | `test_review.py` (9 tests incl. persistence across restart) |
-| Browser launches / profile opens / navigation / failure | `test_browser.py` (4 real-browser + 5 unit tests) |
+| Browser launches / profile opens / navigation / failure | `test_browser.py` (5 real-browser + 6 unit tests incl. HTTP status and login-wall detection) |
+| Run mode (assisted manual cleanup) | `test_cleanup_run.py` (state machine, soft limit, today's count); `test_ui.py::test_run_mode_*` (confirm/skip/protect, 404 auto-skip, login-wall pause, failure streak pause, stale-state skip, soft-limit stop, empty list) |
 | Database: versioning, constraints, rollback, backup/restore, delete-all | `test_database.py` |
 | UI pages render, review flow, import flow, filters | `test_ui.py` (pytest-qt) |
 | Demo mode isolation | `test_ui.py::test_cli_bootstrap_demo_and_real_are_separate`, `test_observations_and_demo.py::test_demo_seed_runs_real_pipeline` |
@@ -52,5 +55,7 @@ No real export or real username is stored in the repository.
 - [ ] Import a real export ZIP (locally, never committed): the counts match Instagram
 - [ ] Browser Review: launch, open a profile, next/previous, close the window, then open again
 - [ ] Approve, unfollow manually on Instagram, confirm, and check that it appears in Cleanup History
+- [ ] Run mode on 3+ approved accounts: Space / S / P / F / R / Esc each do what the button says;
+      the dashboard updates live; the summary appears in the status bar
 - [ ] Backup, delete all data, restore
 - [ ] Built `InstaClean.exe` starts on a machine without Python

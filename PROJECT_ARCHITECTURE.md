@@ -107,11 +107,28 @@ Actionable = first four action categories. Every recommendation carries reasons.
 
 ## 6. Browser automation boundaries
 `BrowserController` runs Playwright's sync API on a dedicated thread and exposes only:
-`launch`, `open_profile(username)`, `open_url(url)` (policy-gated), `current_url`, `is_open`,
-`close`. Visible window by default, installed Edge/Chrome first (no browser download), optional
+`launch`, `open_profile(username)`, `open_profile_checked(username)` (also returns the HTTP
+status and final URL, used to detect missing profiles and login/checkpoint redirects),
+`open_url(url)` (policy-gated), `current_url`, `is_open`, `close`. Visible window by default, installed Edge/Chrome first (no browser download), optional
 persistent profile under the data dir so the *user* can log in once. The app never reads
 cookies, storage or page content, and never clicks or types. Demo mode resolves profiles to
 local synthetic HTML pages.
+
+### Run mode
+`services/cleanup_run.CleanupRun` is a pure state machine: approved ids, position, outcomes
+(confirmed, skipped, protected, failed), timing and the daily soft-limit check. `ui/run_mode.RunModeWindow`
+is an always-on-top panel that drives it. It opens each profile through `open_profile_checked`
+and records outcomes **only** through `ReviewService.apply`, so the whitelist and transition
+rules still apply (`COMPLETE` needs `confirm_manual_unfollow=True`, which is the user's keypress).
+Safety behavior:
+* before every profile, the account is re-read, and one that is no longer `APPROVED` or is now
+  protected is skipped;
+* navigation results are tagged with a token, so a late response can't act on the wrong
+  account;
+* HTTP ≥ 400 auto-skips, three failures in a row pause the run, and a login or checkpoint page
+  pauses it;
+* the confirm button is disabled until the profile has loaded;
+* buttons never take keyboard focus, so `Space` can only mean "confirm".
 
 ## 7. Threading
 * UI thread: Qt only.

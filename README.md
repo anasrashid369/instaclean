@@ -19,8 +19,9 @@ review workflow, while **you** stay in control of every unfollow.
 ## Features
 
 - **Official export import**: ZIP (read in place, never extracted), extracted folder,
-  or individual JSON/HTML files. Handles old and 2024+ export layouts, multi-page follower
-  files, duplicates, invalid records and your own username. Import history and re-import
+  or individual JSON/HTML files. Handles 2024+, older and legacy (`connections.json`) export
+  layouts, multi-page follower files, HTML follow dates, duplicates, invalid records and your
+  own username. Import history and re-import
   snapshots are included.
 - **Non-follower detection**: Following − Followers with consistent username normalization,
   plus search, filters, sorting and CSV export.
@@ -42,6 +43,12 @@ review workflow, while **you** stay in control of every unfollow.
 - **Browser Review**: a visible Edge/Chrome window (Playwright) that steps through
   profiles while you record what you see. It only navigates: it never clicks, types or reads
   page content.
+- **Run mode (assisted manual cleanup)**: a small always-on-top panel steps through your
+  approved list. InstaClean opens each profile, **you** click Following → Unfollow on
+  Instagram, then press `Space`, and the next profile opens. `S` skips, `P` protects, `F`
+  marks a profile that won't open, and `Esc` stops. It shows live progress and pace, warns at a
+  configurable daily soft limit, skips profiles that return an HTTP error, and pauses on a login
+  or checkpoint page. It never clicks anything on Instagram.
 - **Cleanup history and review log**: a full audit trail, exportable to CSV.
 - **Local data management**: backup and restore, delete all data, privacy-conscious logs.
 - **Demo mode**: a separate synthetic dataset that runs through the real import pipeline.
@@ -97,7 +104,9 @@ python -m app --demo --reset-demo
 4. **Browser Review or Activity Analysis.** Open profiles and record what you see: the age of
    the newest post, Reel and Story, or "none visible", plus an optional profile review.
 5. **Review Center.** Approve, reject, skip or protect each recommendation.
-6. **Unfollow manually** on Instagram, then click **"I unfollowed manually — confirm"**.
+6. **Unfollow manually** on Instagram, then confirm it in InstaClean. For a long list, use
+   **Browser Review → Run mode**: about 3–5 seconds per account, and every unfollow is still
+   your own click on Instagram.
 7. **Cleanup History** keeps the record.
 
 ## Demo
@@ -142,7 +151,9 @@ pyinstaller --noconfirm instaclean.spec
 - Instagram doesn't expose last-login data. Activity reflects only the content you observed.
 - Observations are entered manually during review. Automated profile scraping is deliberately
   out of scope (Instagram's Terms prohibit it).
-- HTML exports give usernames only. Follow dates are read from JSON exports.
+- HTML exports: follow dates are read only when printed in English (e.g. "Feb 12, 2023,
+  10:21 PM") and carry no timezone, so they are approximate. Other dates are left unknown and
+  reported as a warning. JSON is recommended.
 - Instagram may require login, or may limit heavy browsing. InstaClean doesn't work around this.
 - Export formats change without notice. The parser is tolerant, but new variants may need
   updates.
@@ -150,7 +161,7 @@ pyinstaller --noconfirm instaclean.spec
 ## Roadmap
 
 - Full visual design system (dark mode, icons, charts)
-- Observation templates and keyboard shortcuts for faster review
+- Observation templates for faster review
 - Diff view between two imports (new followers, people who unfollowed you)
 - Optional encrypted database at rest
 - Signed installer (MSIX/Inno Setup)

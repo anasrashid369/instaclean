@@ -6,7 +6,11 @@ by content, and entries are read defensively:
 * followers:  ``followers_1.json`` (top-level list) / legacy ``{"relationships_followers": []}``
 * following:  ``{"relationships_following": [...]}`` — username in ``string_list_data[].value``
   (older) or in the entry ``title`` with only an ``href`` (2024+).
-* HTML variants: anchors pointing at instagram.com profile URLs.
+* HTML variants: anchors pointing at instagram.com profile URLs, with the follow date taken
+  from the text after the anchor when it is in a recognised (English) format.
+* legacy ``connections.json`` (2018-2020): ``{"followers": {name: iso_date}, "following": ...}``.
+
+Dates are only ever read from the export; when one is missing or unreadable it stays ``None``.
 """
 
 from __future__ import annotations
@@ -29,7 +33,22 @@ ListKind = Literal["followers", "following"]
 _FOLLOWERS_NAME = re.compile(r"^followers(_\d+)?\.(json|html?)$", re.I)
 _FOLLOWING_NAME = re.compile(r"^following(_\d+)?\.(json|html?)$", re.I)
 _PROFILE_NAME = re.compile(r"^personal_information\.json$", re.I)
+_LEGACY_NAME = re.compile(r"^connections\.json$", re.I)
 _MAX_TIMESTAMP = 4102444800  # 2100-01-01
+_MS_THRESHOLD = 100_000_000_000  # larger values are millisecond timestamps
+_KEY_KIND: dict[str, ListKind] = {
+    "relationships_following": "following",
+    "relationships_followers": "followers",
+}
+# HTML exports print English dates like "Feb 12, 2023, 10:21 AM" (spacing/commas vary).
+# Parsed with a regex rather than strptime so the result never depends on the OS locale.
+_HTML_DATE = re.compile(
+    r"^(?P<mon>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2}),?\s+(?P<year>\d{4})"
+    r"(?:,?\s+(?P<h>\d{1,2}):(?P<m>\d{2})(?::(?P<s>\d{2}))?\s*(?P<ampm>[AaPp]\.?[Mm]\.?)?)?$"
+)
+_MONTHS = {m: i for i, m in enumerate(
+    ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+_YEARISH = re.compile(r"\b(19|20)\d\d\b")
 
 
 @dataclass
@@ -57,9 +76,45 @@ class ParsedExport:
 def _ts(value: Any) -> datetime | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
+    if value > _MS_THRESHOLD:
+        value = value / 1000
     if value <= 0 or value > _MAX_TIMESTAMP:
         return None
     return datetime.fromtimestamp(value, UTC)
+
+
+def _iso(value: Any) -> datetime | None:
+    """Legacy exports store ISO strings; naive values are taken as UTC (as Instagram wrote them)."""
+    if not isinstance(value, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    dt = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+    return dt if 0 < dt.timestamp() <= _MAX_TIMESTAMP else None
+
+
+def _html_date(text: str) -> tuple[datetime | None, bool]:
+    """Parse an HTML-export date. Returns (date, looked_like_a_date). HTML exports do not
+    state a timezone, so the result is approximate (taken as UTC)."""
+    cleaned = " ".join(text.replace("\u202f", " ").replace("\xa0", " ").split())
+    if not cleaned or not _YEARISH.search(cleaned):
+        return None, False
+    m = _HTML_DATE.match(cleaned)
+    month = _MONTHS.get(m["mon"][:3].lower()) if m else None
+    if m is None or month is None:
+        return None, True
+    hour, minute, sec = int(m["h"] or 0), int(m["m"] or 0), int(m["s"] or 0)
+    if m["ampm"]:
+        if not 1 <= hour <= 12:
+            return None, True
+        hour = hour % 12 + (12 if m["ampm"][0].lower() == "p" else 0)
+    try:
+        return datetime(int(m["year"]), month, int(m["day"]), hour, minute, sec,
+                        tzinfo=UTC), True
+    except ValueError:
+        return None, True
 
 
 def _classify_name(name: str) -> ListKind | None:
@@ -72,12 +127,12 @@ def _classify_name(name: str) -> ListKind | None:
 
 
 def _classify_json(data: Any) -> ListKind | None:
+    # Exact keys only: e.g. "relationships_following_hashtags" is NOT the following list.
     if isinstance(data, dict):
-        keys = " ".join(data.keys()).lower()
-        if "relationships_following" in keys:
-            return "following"
-        if "relationships_followers" in keys:
-            return "followers"
+        for key in data:
+            kind = _KEY_KIND.get(str(key).lower())
+            if kind is not None:
+                return kind
     return None
 
 
@@ -87,11 +142,36 @@ def _json_entries(data: Any) -> list[Any] | None:
         return data
     if isinstance(data, dict):
         for key, value in data.items():
-            if key.lower().startswith("relationships_") and isinstance(value, list):
+            if str(key).lower() in _KEY_KIND and isinstance(value, list):
                 return value
         if "string_list_data" in data:
             return [data]
     return None
+
+
+def _legacy_connections(data: Any) -> dict[ListKind, tuple[list[Relationship], int]]:
+    """2018-2020 ``connections.json``: ``{"followers": {username: iso_date}, ...}``."""
+    out: dict[ListKind, tuple[list[Relationship], int]] = {}
+    if not isinstance(data, dict):
+        return out
+    for kind in ("followers", "following"):
+        section = data.get(kind)
+        if isinstance(section, dict):
+            items = list(section.items())
+        elif isinstance(section, list):
+            items = [(v, None) for v in section]
+        else:
+            continue
+        rels: list[Relationship] = []
+        invalid = 0
+        for raw, when in items:
+            name = normalize_username(raw) if isinstance(raw, str) else None
+            if name is None:
+                invalid += 1
+            else:
+                rels.append(Relationship(name, _iso(when)))
+        out[kind] = (rels, invalid)  # type: ignore[index]
+    return out
 
 
 def _entry_to_relationship(entry: Any) -> Relationship | None:
@@ -118,9 +198,11 @@ def _entry_to_relationship(entry: Any) -> Relationship | None:
 
 
 class _AnchorCollector(HTMLParser):
+    """Collects (href, anchor text, text that follows until the next anchor)."""
+
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.hrefs: list[tuple[str, str]] = []
+        self.anchors: list[tuple[str, str, list[str]]] = []
         self._href: str | None = None
         self._text: list[str] = []
 
@@ -132,19 +214,22 @@ class _AnchorCollector(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._href is not None:
             self._text.append(data)
+        elif self.anchors and data.strip():
+            self.anchors[-1][2].append(data)
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "a" and self._href is not None:
-            self.hrefs.append((self._href, "".join(self._text).strip()))
+            self.anchors.append((self._href, "".join(self._text).strip(), []))
             self._href = None
 
 
-def _html_relationships(text: str) -> tuple[list[Relationship], int]:
+def _html_relationships(text: str) -> tuple[list[Relationship], int, int]:
+    """Returns (relationships, invalid records, dates present but not understood)."""
     collector = _AnchorCollector()
     collector.feed(text)
     found: list[Relationship] = []
-    invalid = 0
-    for href, anchor_text in collector.hrefs:
+    invalid = unparsed_dates = 0
+    for href, anchor_text, trailing in collector.anchors:
         try:
             host = (urlparse(href).hostname or "").lower()
         except ValueError:
@@ -152,11 +237,19 @@ def _html_relationships(text: str) -> tuple[list[Relationship], int]:
         if host not in PROFILE_HOSTS:
             continue  # help/about/external links are not relationship entries
         name = normalize_username(username_from_url(href)) or normalize_username(anchor_text)
-        if name:
-            found.append(Relationship(name))
-        else:
+        if not name:
             invalid += 1
-    return found, invalid
+            continue
+        when: datetime | None = None
+        for chunk in trailing[:3]:
+            when, datelike = _html_date(chunk)
+            if when is not None:
+                break
+            if datelike:
+                unparsed_dates += 1
+                break
+        found.append(Relationship(name, when))
+    return found, invalid, unparsed_dates
 
 
 def _decode(raw: bytes) -> str:
@@ -214,6 +307,18 @@ def parse_source(source: ExportSource) -> ParsedExport:
             except ValueError:
                 result.warnings.append(f"could not parse profile file: {base}")
             continue
+        if _LEGACY_NAME.match(base):
+            try:
+                legacy = _legacy_connections(json.loads(_decode(source.read(fname))))
+            except ValueError:
+                result.warnings.append(f"malformed JSON skipped: {base}")
+                continue
+            for lkind, (lrels, linvalid) in legacy.items():
+                add(lkind, lrels, linvalid, fname)
+                json_kinds_found.add(lkind)
+            if not legacy:
+                result.warnings.append(f"unrecognised structure skipped: {base}")
+            continue
         if name_kind is None and len(files) > 1 and source.kind != "files":
             continue  # unrelated file inside a full export
         try:
@@ -239,16 +344,21 @@ def parse_source(source: ExportSource) -> ParsedExport:
         add(kind, rels, invalid, fname)
         json_kinds_found.add(kind)
 
+    unparsed_dates = 0
     for fname in html_files:
         kind = _classify_name(fname)
         if kind is None or kind in json_kinds_found:
             continue  # prefer JSON when both formats are present
         try:
-            rels, invalid = _html_relationships(_decode(source.read(fname)))
+            rels, invalid, bad_dates = _html_relationships(_decode(source.read(fname)))
         except Exception:  # html.parser is lenient; guard anyway
             result.warnings.append(f"could not parse HTML: {PurePosixPath(fname).name}")
             continue
+        unparsed_dates += bad_dates
         add(kind, rels, invalid, fname)
+    if unparsed_dates:
+        result.warnings.append(f"{unparsed_dates} HTML date(s) in an unrecognised format were "
+                               "ignored (usernames were still imported)")
 
     for kind in ("followers", "following"):
         target = result.followers if kind == "followers" else result.following

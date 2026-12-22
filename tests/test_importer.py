@@ -139,3 +139,79 @@ def test_json_preferred_over_html_when_both_present(tmp_path):
     (root / "following.html").write_text('<a href="https://www.instagram.com/fromhtml">x</a>')
     parsed = parse_export(root)
     assert set(parsed.following) == {"fromjson"}
+
+
+# ---------------------------------------------------------------- format variants
+def test_similarly_named_lists_are_not_mistaken_for_following(tmp_path):
+    """Hashtags you follow live under a key that *contains* 'relationships_following'."""
+    hashtags = tmp_path / "following_hashtags.json"
+    hashtags.write_text(json.dumps({"relationships_following_hashtags": [
+        {"title": "", "string_list_data": [
+            {"href": "https://www.instagram.com/explore/tags/travel", "value": "travel"}]}]}))
+    real = tmp_path / "following.json"
+    real.write_text(json.dumps(following_json(["alice"])))
+    parsed = parse_export([hashtags, real])
+    assert set(parsed.following) == {"alice"}
+    assert any("following_hashtags.json" in w for w in parsed.warnings)
+
+
+def test_legacy_connections_json(tmp_path):
+    p = tmp_path / "legacy.zip"
+    with zipfile.ZipFile(p, "w") as zf:
+        zf.writestr("connections.json", json.dumps({
+            "followers": {"Alice": "2019-03-01T10:00:00", "bob": "2019-04-02T08:30:00+02:00"},
+            "following": {"alice": "2019-02-01T00:00:00", "carol": "not a date",
+                          "bad name!": "2019-01-01T00:00:00"},
+            "blocked_users": {"spam": "2019-01-01T00:00:00"},
+        }))
+    parsed = parse_export(p)
+    assert set(parsed.followers) == {"alice", "bob"}
+    assert set(parsed.following) == {"alice", "carol"}
+    assert parsed.followers["bob"].timestamp.isoformat() == "2019-04-02T06:30:00+00:00"
+    assert parsed.following["carol"].timestamp is None  # never invented
+    assert parsed.invalid_records == 1
+
+
+def test_millisecond_timestamps(tmp_path):
+    f = tmp_path / "followers_1.json"
+    f.write_text(json.dumps([{"string_list_data": [
+        {"href": "https://www.instagram.com/a", "value": "a", "timestamp": 1714521600000}]}]))
+    parsed = parse_export([f])
+    assert parsed.followers["a"].timestamp.year == 2024
+
+
+def test_html_export_dates_are_parsed_when_recognised(tmp_path):
+    root = tmp_path / "exp"
+    root.mkdir()
+    (root / "following.html").write_text(
+        '<div><div><a href="https://www.instagram.com/alice">alice</a></div>'
+        '<div>Feb 12, 2023, 10:21 PM</div></div>'
+        '<div><div><a href="https://www.instagram.com/bob">bob</a></div>'
+        '<div>12 févr. 2023 22:21</div></div>'
+        '<div><div><a href="https://www.instagram.com/carol">carol</a></div></div>',
+        encoding="utf-8")
+    parsed = parse_export(root)
+    assert parsed.following["alice"].timestamp.isoformat() == "2023-02-12T22:21:00+00:00"
+    assert parsed.following["bob"].timestamp is None  # not English → left unknown
+    assert parsed.following["carol"].timestamp is None
+    assert any("1 HTML date(s)" in w for w in parsed.warnings)
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Jan 5, 2024 12:05 AM", "2024-01-05T00:05:00"),
+    ("Dec 31, 2023 12:59 pm", "2023-12-31T12:59:00"),
+    ("September 3, 2021", "2021-09-03T00:00:00"),
+    ("Feb 12, 2023 10:21\u202fAM", "2023-02-12T10:21:00"),
+])
+def test_html_date_formats(text, expected):
+    from app.importers.instagram_export import _html_date
+
+    when, _ = _html_date(text)
+    assert when is not None and when.replace(tzinfo=None).isoformat() == expected
+
+
+@pytest.mark.parametrize("text", ["Feb 30, 2023", "13:00 PM Feb 1, 2023", "Mai 3, 2023"])
+def test_html_date_rejects_invalid(text):
+    from app.importers.instagram_export import _html_date
+
+    assert _html_date(text) == (None, True)

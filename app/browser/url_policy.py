@@ -20,6 +20,20 @@ def is_allowed_instagram_url(url: str) -> bool:
     return p.scheme == "https" and (p.hostname or "").lower() in ALLOWED_HOSTS
 
 
+_WALL_PREFIXES = ("/accounts/login", "/challenge", "/accounts/suspended")
+
+
+def is_login_wall(url: str | None) -> bool:
+    """True if Instagram redirected the user to a login/checkpoint page instead of a profile.
+
+    Run mode pauses on these so the user can sign in or deal with the check themselves; the
+    app never fills forms or solves challenges.
+    """
+    if not url or not is_allowed_instagram_url(url):
+        return False
+    return urlparse(url).path.lower().startswith(_WALL_PREFIXES)
+
+
 ProfileUrlResolver = Callable[[str], str]
 
 

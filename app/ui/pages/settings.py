@@ -56,8 +56,14 @@ class SettingsPage(Page):
         self.channel.addItem("Playwright Chromium (requires download)", "chromium")
         self.persistent = QCheckBox("Remember my Instagram login in InstaClean's own browser "
                                     "profile (stored locally; never read by InstaClean)")
+        self.soft_limit = QSpinBox()
+        self.soft_limit.setRange(1, 1000)
+        self.soft_limit.setSuffix(" per day")
+        self.soft_limit.setToolTip("Run mode warns (it never blocks) once you have confirmed "
+                                   "this many manual unfollows today.")
         b.addRow("Browser", self.channel)
         b.addRow(self.persistent)
+        b.addRow("Run mode pace warning", self.soft_limit)
         self.layout_.addWidget(browser)
 
         save = QPushButton("Save settings")
@@ -102,6 +108,7 @@ class SettingsPage(Page):
         self.freshness.setValue(s.observation_freshness_days)
         self.channel.setCurrentIndex(max(self.channel.findData(s.browser_channel), 0))
         self.persistent.setChecked(s.browser_persistent_profile)
+        self.soft_limit.setValue(s.daily_unfollow_soft_limit)
         self.location.setText(str(self.ctx.paths.root) + ("  (DEMO)" if self.ctx.demo else ""))
 
     def _save(self) -> None:
@@ -110,6 +117,7 @@ class SettingsPage(Page):
             observation_freshness_days=self.freshness.value(),
             browser_channel=self.channel.currentData(),
             browser_persistent_profile=self.persistent.isChecked(),
+            daily_unfollow_soft_limit=self.soft_limit.value(),
         )
         browser_changed = (new.browser_channel, new.browser_persistent_profile) != (
             self.ctx.settings.browser_channel, self.ctx.settings.browser_persistent_profile)

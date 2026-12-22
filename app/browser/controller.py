@@ -18,16 +18,31 @@ import queue
 import threading
 from collections.abc import Callable
 from concurrent.futures import Future
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
 
-from app.browser.url_policy import ProfileUrlResolver, instagram_resolver
+from app.browser.url_policy import ProfileUrlResolver, instagram_resolver, is_login_wall
 from app.core.errors import BrowserUnavailableError, InstaCleanError
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
 
 NAV_TIMEOUT_MS = 30_000
+
+
+@dataclass(frozen=True)
+class NavResult:
+    url: str
+    status: int | None  # HTTP status of the main navigation; None for file:// pages
+
+    @property
+    def http_error(self) -> bool:
+        return self.status is not None and self.status >= 400
+
+    @property
+    def login_wall(self) -> bool:
+        return is_login_wall(self.url)
 
 
 class BrowserController:
@@ -91,6 +106,13 @@ class BrowserController:
     def open_profile(self, username: str) -> Future[str]:
         url = self.resolver(username)  # validates username in the caller's thread
         return self._submit(lambda: self._do_open(url))
+
+    def open_profile_checked(self, username: str) -> Future[NavResult]:
+        """Like ``open_profile`` but also reports the HTTP status and final URL, so the caller
+        can tell a missing profile or a login redirect apart from a normal page. Only the
+        navigation response is inspected; page content is never read."""
+        url = self.resolver(username)
+        return self._submit(lambda: self._do_open_checked(url))
 
     def open_url(self, url: str) -> Future[str]:
         if self.url_allowed is None or not self.url_allowed(url):
@@ -159,6 +181,9 @@ class BrowserController:
         )
 
     def _do_open(self, url: str) -> str:
+        return self._do_open_checked(url).url
+
+    def _do_open_checked(self, url: str) -> NavResult:
         from playwright.sync_api import Error as PlaywrightError
 
         for attempt in (1, 2):
@@ -171,9 +196,10 @@ class BrowserController:
                 if not self._alive():
                     self._do_launch()
             try:
-                self._page.goto(url, wait_until="domcontentloaded", timeout=NAV_TIMEOUT_MS)
+                resp = self._page.goto(url, wait_until="domcontentloaded",
+                                       timeout=NAV_TIMEOUT_MS)
                 self._page.bring_to_front()
-                return self._page.url
+                return NavResult(self._page.url, resp.status if resp is not None else None)
             except PlaywrightError as exc:
                 msg = str(exc)
                 closed = "closed" in msg.lower()

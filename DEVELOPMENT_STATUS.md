@@ -1,7 +1,7 @@
 # InstaClean — Development Status
 
 **Target MVP date:** Friday, 25 December 2026
-**Last updated:** Monday, 21 December 2026 (Day 1)
+**Last updated:** Tuesday, 22 December 2026 (Day 2)
 
 ## Environment (inspected 2026-12-21)
 | Item | Finding | Decision |
@@ -22,7 +22,7 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Project structure, config, settings | ✅ | `app/core` |
 | Database schema v1, migrations, transactions | ✅ | `app/database` |
 | Backup / restore / delete-all | ✅ | SQLite backup API, validated restore |
-| Instagram import: JSON / ZIP / folder / HTML | ✅ | safe ZIP reading, old + 2024+ formats |
+| Instagram import: JSON / ZIP / folder / HTML | ✅ | safe ZIP reading; 2024+, older and legacy `connections.json`; HTML dates |
 | Username normalization, dedupe, validation | ✅ | |
 | Import statistics & history, re-import snapshot | ✅ | |
 | Non-follower detection | ✅ | |
@@ -38,6 +38,7 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 |---|---|---|
 | Desktop UI — all 11 pages | 🟡 | functional styling only (design system = Prompt 2) |
 | Browser-assisted review | 🟡 | navigation + manual observation entry; real-browser tests use local pages |
+| Run mode (assisted manual cleanup) | 🟡 | done and tested with a stub browser + real-browser status checks; needs a live instagram.com session (Wed) |
 | CSV exports | ✅ | formula-injection safe |
 
 ### P2 — Portfolio
@@ -49,11 +50,15 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Screenshots (demo data only) | ⏳ | owner to capture from demo mode |
 
 ## Test status
-2026-12-21: **119 passed, 0 failed, 0 skipped** (`pytest`), including 4 real-browser tests
+2026-12-22: **142 passed, 0 failed, 0 skipped** (`pytest`), including 5 real-browser tests
 (headless Edge, local pages). `ruff check .` clean. See TESTING.md.
+2026-12-21: 119 passed.
 
 ## Not yet verified (honest gaps)
-* Browser Review against **live instagram.com** (only local pages tested so far): to do Wed 23.
+* Browser Review and Run mode against **live instagram.com** (only local pages tested so far):
+  to do Wed 23. In particular: whether a deleted profile returns HTTP 404 or a 200 "page not
+  available" page. If it's 200, the user presses F, and the app does not read page content to
+  detect it.
 * Import of a **real** Instagram export from this account: owner to try locally (never commit it).
 * Packaged exe on a machine without Python.
 
@@ -61,12 +66,18 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Day | Planned | Actual |
 |---|---|---|
 | Mon 21 | env, architecture, DB, data models | ✅ all of that **plus** importer, engines, services, 11-page UI, browser controller, demo mode, exe build (ahead of plan) |
-| Tue 22 | import, comparison, whitelist, unit tests | owner tests a real export locally → fix any format variants found; more importer fixtures |
-| Wed 23 | activity, suspicion, decision, browser foundation | live browser review session on instagram.com; review-speed improvements (keyboard shortcuts) |
+| Tue 22 | import, comparison, whitelist, unit tests | ✅ Run mode (moved up from Wed), importer variants (legacy `connections.json`, ms timestamps, HTML dates), exact-key bug fix, +23 tests. ⏳ owner still to try a real export locally |
+| Wed 23 | activity, suspicion, decision, browser foundation | live session on instagram.com (Browser Review + Run mode); fixes from the owner's real export; observation templates |
 | Thu 24 | UI, review center, history, integration tests | UI usability pass, bug fixing, prepare for Prompt 2 design system |
 | Fri 25 | final testing, demo, packaging, docs | screenshots, final test run, release notes, rebuild exe |
 
-## Bugs found & fixed today
+## Bugs found & fixed (Tue 22)
+1. Importer matched JSON keys by substring, so `relationships_following_hashtags` could be
+   imported as accounts you follow → exact key match (regression test added).
+2. Browser Review toolbar overflowed, cutting off the status text → status moved to its own line.
+3. Run mode reason line joined sentences as ".;" → space-joined (found in screenshot review).
+
+## Bugs found & fixed (Mon 21)
 1. HTML import accepted `help.instagram.com` links as usernames → restricted to profile hosts
    (regression test added).
 2. Review queue lost priority order because Qt auto-sorted by username → tables start unsorted

@@ -3,6 +3,20 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- **Run mode**: an always-on-top panel for assisted *manual* cleanup of the approved list, with
+  Space/S/P/F/R/Esc shortcuts, live progress, seconds per account, a configurable daily
+  soft-limit warning (Settings), auto-skip on HTTP errors and a pause on login or checkpoint
+  pages. InstaClean still never clicks on Instagram.
+- `BrowserController.open_profile_checked` returns the HTTP status and final URL.
+- `ReviewService.completed_count_since`.
+- Importer: legacy `connections.json` (2018–2020) exports, millisecond timestamps, follow dates
+  in HTML exports (English format; locale-independent parsing; unparsed dates reported).
+
+### Fixed
+- Importer: a JSON file keyed `relationships_following_hashtags` (or any key merely *containing*
+  `relationships_following`) could be read as the following list. Keys now match exactly.
+- Browser Review toolbar was too crowded, and its status text was cut off.
 
 ## [0.1.0] - in progress (target 2026-12-25)
 ### Added
