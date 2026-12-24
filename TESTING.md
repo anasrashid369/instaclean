@@ -17,7 +17,8 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 
 | Date | Python | Result | Lint |
 |---|---|---|---|
-| 2026-12-23 | 3.11.9 (Windows 11) | **168 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
+| 2026-12-24 | 3.11.9 (Windows 11) | **168 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge); release build launch-checked | ruff: all checks passed |
+| 2026-12-23 | 3.11.9 (Windows 11) | 168 passed, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
 | 2026-12-22 | 3.11.9 (Windows 11) | 142 passed, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
 | 2026-12-21 | 3.11.9 (Windows 11) | 119 passed, 0 failed, 0 skipped (incl. 4 real-browser tests on Edge) | ruff: all checks passed |
 
@@ -57,7 +58,7 @@ No real export or real username is stored in the repository.
 
 ## Manual test checklist (before a release)
 - [ ] `python -m app --demo`: every page loads, the dashboard numbers match the tables
-- [ ] Import a real export ZIP (locally, never committed): the counts match Instagram
+- [x] Import a real export ZIP (locally, never committed): the counts match Instagram
 - [ ] Browser Review: launch, open a profile, next/previous, close the window, then open again
 - [ ] Approve, unfollow manually on Instagram, confirm, and check that it appears in Cleanup History
 - [ ] **Live instagram.com (owner, logged in in InstaClean's browser):** open 5 profiles with

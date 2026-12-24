@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from app.core.enums import (
@@ -20,8 +21,10 @@ def _breakdown(title: str, keys: list[str]) -> tuple[QGroupBox, dict[str, QLabel
         grid.addWidget(QLabel(label(k)), i, 0)
         v = QLabel("0")
         v.setObjectName("num")
+        v.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         grid.addWidget(v, i, 1)
         labels[k] = v
+    grid.setRowStretch(len(keys), 1)  # keep rows together instead of spreading them out
     return box, labels
 
 

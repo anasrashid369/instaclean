@@ -1,6 +1,6 @@
 [project]
 name = "instaclean"
-version = "0.1.0"
+version = "1.0.0"
 description = "Local-first Windows desktop app for Instagram account intelligence and user-controlled cleanup review."
 readme = "README.md"
 requires-python = ">=3.11"

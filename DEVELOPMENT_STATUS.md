@@ -1,7 +1,7 @@
 # InstaClean — Development Status
 
 **Target MVP date:** Friday, 25 December 2026
-**Last updated:** Wednesday, 23 December 2026 (Day 3)
+**Last updated:** Thursday, 24 December 2026 (Day 4): **v1.0.0 release candidate**
 
 ## Environment (inspected 2026-12-21)
 | Item | Finding | Decision |
@@ -48,9 +48,9 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Feature | Status | Notes |
 |---|---|---|
 | Demo mode (synthetic, separate DB) | ✅ | runs real importer on a synthetic ZIP |
-| PyInstaller build | ✅ | `dist/InstaClean/` (243 MB one-folder); exe verified to start in demo mode |
-| README, TESTING, CHANGELOG, PORTFOLIO_CHECKLIST, docs/GITHUB.md | ✅ | first drafts; refine Friday |
-| Screenshots (demo data only) | ⏳ | owner to capture from demo mode |
+| PyInstaller build | ✅ | rebuilt 2026-12-24: `dist/InstaClean/` (245 MB), zipped `InstaClean-1.0.0-win64.zip` (97 MB); exe started in demo mode with a fresh data folder: schema v3, both demo imports, all tables populated, no errors in the log |
+| README, TESTING, CHANGELOG, PORTFOLIO_CHECKLIST, docs/GITHUB.md, release notes | ✅ | `docs/RELEASE_NOTES_v1.0.0.md` |
+| Screenshots (demo data only) | ✅ | 6 in `docs/screenshots/`, generated from demo mode; status bar shows no local path |
 
 ## Test status
 2026-12-23: **168 passed, 0 failed, 0 skipped**. `ruff` clean.
@@ -60,7 +60,7 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 
 ## Not yet verified (honest gaps)
 * Browser Review and Run mode against **live instagram.com** (only local pages tested so far):
-  to do Wed 23. In particular: whether a deleted profile returns HTTP 404 or a 200 "page not
+  owner's checklist in TESTING.md, still open at release. In particular: whether a deleted profile returns HTTP 404 or a 200 "page not
   available" page. If it's 200, the user presses F, and the app does not read page content to
   detect it.
 * Real export: ✅ imported by the owner (2026-12-22 export). Following 1916 / followers 1615
@@ -75,8 +75,8 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Mon 21 | env, architecture, DB, data models | ✅ all of that **plus** importer, engines, services, 11-page UI, browser controller, demo mode, exe build (ahead of plan) |
 | Tue 22 | import, comparison, whitelist, unit tests | ✅ Run mode (moved up from Wed), importer variants (legacy `connections.json`, ms timestamps, HTML dates), exact-key bug fix, +23 tests. ⏳ owner still to try a real export locally |
 | Wed 23 | activity, suspicion, decision, browser foundation | ✅ observation templates + shortcuts, "age?" correctness fix, real-export check, Pending Requests page, Changes page, Unverifiable filter, schema v2/v3, dashboard summary, usability pass over all pages, +26 tests. ⏳ live instagram.com session needs the owner (their login): checklist in TESTING.md |
-| Thu 24 | UI, review center, history, integration tests | UI usability pass, bug fixing, prepare for Prompt 2 design system |
-| Fri 25 | final testing, demo, packaging, docs | screenshots, final test run, release notes, rebuild exe |
+| Thu 24 | UI, review center, history, integration tests | ✅ (Fri's work pulled forward) v1.0.0: README screenshots, dashboard alignment fix, exe rebuilt and launch-checked, release ZIP, release notes, final test run (168 passed) |
+| Fri 25 | final testing, demo, packaging, docs | buffer: owner's live instagram.com check, tag and GitHub release (owner runs the commands) |
 
 ## Bugs found & fixed (Wed 23)
 - Usability pass (screenshots of every page): an empty Name column pushed columns off-screen

@@ -11,10 +11,12 @@ review workflow, while **you** stay in control of every unfollow.
 > Instagram's private APIs. It is an analysis and to-do tool. You perform any unfollow yourself
 > on Instagram.
 
-<!-- Screenshots: capture from demo mode only (python -m app --demo) -->
+<!-- Screenshots are from demo mode only (python -m app --demo): synthetic data. -->
 | Dashboard | Review Center | Browser Review |
 |---|---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Review](docs/screenshots/review.png) | ![Browser](docs/screenshots/browser.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Review Center](docs/screenshots/review.png) | ![Browser Review](docs/screenshots/browser.png) |
+| **Non-Followers** | **Pending Requests** | **Changes** |
+| ![Non-Followers](docs/screenshots/non_followers.png) | ![Pending Requests](docs/screenshots/pending.png) | ![Changes](docs/screenshots/changes.png) |
 
 ## Features
 
@@ -117,6 +119,11 @@ python -m app --demo --reset-demo
    **Browser Review → Run mode**: about 3–5 seconds per account, and every unfollow is still
    your own click on Instagram.
 7. **Cleanup History** keeps the record.
+8. **Pending Requests.** Work through follow requests you sent that were never accepted,
+   newest first: `Ctrl+O` opens the profile, you cancel on Instagram, `Ctrl+Enter` marks it
+   and moves on.
+9. **Changes.** Every week or two, request a new data download and import it. The Changes
+   page shows who followed or unfollowed you since the previous import.
 
 ## Demo
 

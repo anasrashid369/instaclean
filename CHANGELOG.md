@@ -3,6 +3,10 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-24
+First public release.
+
 ### Added
 - **Changes** page: who started following you, who stopped, whom you followed and unfollowed,
   between your two most recent imports. Every import now stores its lists (schema v3); on
@@ -46,7 +50,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
   `relationships_following`) could be read as the following list. Keys now match exactly.
 - Browser Review toolbar was too crowded, and its status text was cut off.
 
-## [0.1.0] - in progress (target 2026-12-25)
+## [0.1.0] - 2026-12-21 (foundation; not released separately)
 ### Added
 - Project foundation: configuration, settings, data directory handling, logging with redaction.
 - SQLite schema v1 (accounts, activity_observations, account_assessments, protected_accounts,

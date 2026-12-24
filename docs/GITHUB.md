@@ -10,45 +10,8 @@
 `python` `pyside6` `qt` `desktop-app` `windows` `sqlite` `sqlalchemy` `pydantic` `playwright`
 `instagram` `data-export` `privacy` `local-first` `pytest` `pyinstaller`
 
-## Commit plan (one commit per day, conventional commits)
+## Release v1.0.0
+Release notes: [RELEASE_NOTES_v1.0.0.md](RELEASE_NOTES_v1.0.0.md). Attach
+`InstaClean-1.0.0-win64.zip` (the zipped `dist/InstaClean` folder).
 
-| Day | Suggested message |
-|---|---|
-| Mon 21 Dec | `feat: project foundation, database, importer, analysis engines and desktop UI` |
-| Tue 22 Dec | `feat(import): harden export parsing for additional layouts` |
-| Wed 23 Dec | `feat(browser): improve browser-assisted review workflow` |
-| Thu 24 Dec | `fix(ui): usability fixes from integration testing` |
-| Fri 25 Dec | `docs: release notes, screenshots and packaging for v0.1.0` |
-
-(Later days are placeholders: adjust them to what actually changed.)
-
-## Release notes draft: v0.1.0
-
-**InstaClean 0.1.0: first public MVP**
-
-InstaClean is a local-first desktop app for understanding your Instagram following and cleaning
-it up, with you in control of every action.
-
-Highlights
-- Imports Instagram's official *Download Your Information* export (ZIP, folder, JSON, HTML)
-- Non-follower detection with search, filters and CSV export
-- Evidence-based activity classification: Posts, Reels and Stories evaluated independently;
-  missing data is never treated as inactivity
-- Explainable suspicious-account assessment that never flags accounts merely for having no
-  photo or few followers
-- Permanent protected-account whitelist, enforced at every layer
-- Review Center: approve, reject, skip, protect, and confirm manual unfollows
-- Browser Review: a visible browser that navigates between profiles (no clicking, no scraping)
-- Cleanup history, review log, backup and restore, delete all data
-- Demo mode with synthetic data
-
-What InstaClean does **not** do
-Automated unfollowing, scraping, private API calls, session/cookie access, CAPTCHA or
-rate-limit circumvention.
-
-Known limitations
-See the README section "Known limitations".
-
-Download
-`InstaClean-0.1.0-win64.zip`: unzip and run `InstaClean.exe` (uses installed Microsoft Edge
-for Browser Review).
+The owner runs every git and GitHub command; the exact commands are given in the final report.
