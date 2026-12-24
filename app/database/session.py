@@ -12,11 +12,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.errors import DatabaseVersionError
-from app.database.models import Base, PendingRequest, SchemaMeta
+from app.database.models import (
+    Account,
+    Base,
+    ImportSession,
+    PendingRequest,
+    RelationshipSnapshot,
+    SchemaMeta,
+)
 
 log = logging.getLogger(__name__)
 
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
 
 
 def _migrate_to_v1(session: Session) -> None:
@@ -28,8 +35,23 @@ def _migrate_to_v2(session: Session) -> None:
     Base.metadata.create_all(session.connection(), tables=[PendingRequest.__table__])
 
 
+def _migrate_to_v3(session: Session) -> None:
+    """v3: per-import relationship snapshots. The current lists become the snapshot of the
+    latest successful import, so the next import can already be compared against it."""
+    Base.metadata.create_all(session.connection(), tables=[RelationshipSnapshot.__table__])
+    latest = session.scalar(select(ImportSession.id).where(ImportSession.status == "success")
+                            .order_by(ImportSession.id.desc()).limit(1))
+    if latest is None or session.scalar(select(RelationshipSnapshot.id).limit(1)) is not None:
+        return
+    for kind, col in (("following", Account.is_following), ("followers", Account.is_follower)):
+        names = sorted(session.scalars(select(Account.username).where(col.is_(True))))
+        session.add(RelationshipSnapshot(import_id=latest, kind=kind, usernames=names))
+
+
 # version -> migration that upgrades from (version - 1). Append-only.
-MIGRATIONS: dict[int, Callable[[Session], None]] = {1: _migrate_to_v1, 2: _migrate_to_v2}
+MIGRATIONS: dict[int, Callable[[Session], None]] = {
+    1: _migrate_to_v1, 2: _migrate_to_v2, 3: _migrate_to_v3,
+}
 
 
 class Database:

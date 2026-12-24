@@ -17,6 +17,10 @@ from app.database.models import (
     ProtectedAccount,
 )
 from app.database.session import Database
+from app.services.suspicion import ProfileEvidence, weak_signals
+
+UNVERIFIABLE_ACTIVITY = ("unknown", "insufficient_evidence")
+FLAGGED_SUSPICION = ("potentially_suspicious", "high_suspicion")
 
 
 @dataclass
@@ -44,10 +48,41 @@ class AccountRow:
     bio: str | None = None
     external_url: str | None = None
     profile_observed_at: datetime | None = None
+    is_private: bool | None = None
+    post_count: int | None = None
+    has_profile_photo: bool | None = None
+    follower_count: int | None = None
+    following_count: int | None = None
 
     @property
     def follows_back(self) -> bool:
         return self.is_follower
+
+    @property
+    def weak_signals(self) -> list[str]:
+        return weak_signals(ProfileEvidence(
+            username=self.username, has_profile_photo=self.has_profile_photo,
+            follower_count=self.follower_count, following_count=self.following_count,
+            post_count=self.post_count))
+
+    @property
+    def unverifiable(self) -> bool:
+        """You follow it, it doesn't follow back, you checked the profile and it is private with
+        nothing dated visible, and nothing strong flagged it. Activity can't be verified, which
+        is not the same as inactive or bot: it is a group for *you* to decide on."""
+        return (self.is_following and not self.is_follower and self.is_private is True
+                and self.profile_observed_at is not None
+                and self.activity_status in UNVERIFIABLE_ACTIVITY
+                and self.suspicion_level not in FLAGGED_SUSPICION)
+
+    def profile_summary(self) -> str:
+        if self.profile_observed_at is None:
+            return "Not checked"
+        parts = ["Private" if self.is_private else "Public" if self.is_private is False else ""]
+        if self.post_count is not None:
+            parts.append(f"{self.post_count} post{'s' if self.post_count != 1 else ''}")
+        parts += [s for s in self.weak_signals if s != "no posts"]
+        return " · ".join(p for p in parts if p) or "Checked"
 
 
 @dataclass
@@ -108,7 +143,9 @@ class QueryService:
                     a.id, a.username, a.display_name, a.is_following, a.is_follower,
                     a.followed_at, a.review_state, a.username in protected,
                     bio=a.bio, external_url=a.external_url,
-                    profile_observed_at=a.profile_observed_at,
+                    profile_observed_at=a.profile_observed_at, is_private=a.is_private,
+                    post_count=a.post_count, has_profile_photo=a.has_profile_photo,
+                    follower_count=a.follower_count, following_count=a.following_count,
                 )
                 if asmt is not None:
                     row.activity_status = asmt.activity_status

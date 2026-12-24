@@ -20,7 +20,7 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Feature | Status | Notes |
 |---|---|---|
 | Project structure, config, settings | ✅ | `app/core` |
-| Database schema v2, migrations, transactions | ✅ | `app/database`; v1 → v2 upgrade tested |
+| Database schema v3, migrations, transactions | ✅ | `app/database`; v1→current and v2→v3 (with baseline backfill) tested |
 | Backup / restore / delete-all | ✅ | SQLite backup API, validated restore |
 | Instagram import: JSON / ZIP / folder / HTML | ✅ | safe ZIP reading; 2024+, older and legacy `connections.json`; HTML dates |
 | Username normalization, dedupe, validation | ✅ | |
@@ -32,12 +32,14 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Decision engine | ✅ | deterministic + reasons |
 | Review workflow (approve/reject/skip/protect/complete/reset) | ✅ | approval ≠ unfollow |
 | Cleanup history + review log | ✅ | |
+| Changes between imports (followers/following gained and lost) | ✅ | |
+| Unverifiable filter (private + nothing visible, no strong signals) | ✅ | never labelled bot/inactive |
 | Pending follow requests (newest first, mark cancelled) | ✅ | verified on the owner's real export (counts only) |
 
 ### P1 — Important
 | Feature | Status | Notes |
 |---|---|---|
-| Desktop UI — all 12 pages | 🟡 | functional styling only (design system = Prompt 2) |
+| Desktop UI — all 13 pages | 🟡 | functional styling only (design system = Prompt 2) |
 | Browser-assisted review | 🟡 | navigation + manual observation entry; real-browser tests use local pages |
 | Run mode (assisted manual cleanup) | 🟡 | done and tested with a stub browser + real-browser status checks; needs a live instagram.com session (Wed) |
 | CSV exports | ✅ | formula-injection safe |
@@ -51,7 +53,7 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Screenshots (demo data only) | ⏳ | owner to capture from demo mode |
 
 ## Test status
-2026-12-23: **157 passed, 0 failed, 0 skipped**. `ruff` clean.
+2026-12-23: **168 passed, 0 failed, 0 skipped**. `ruff` clean.
 2026-12-22: 142 passed, 0 failed, 0 skipped (`pytest`), including 5 real-browser tests
 (headless Edge, local pages). `ruff check .` clean. See TESTING.md.
 2026-12-21: 119 passed.
@@ -72,11 +74,13 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 |---|---|---|
 | Mon 21 | env, architecture, DB, data models | ✅ all of that **plus** importer, engines, services, 11-page UI, browser controller, demo mode, exe build (ahead of plan) |
 | Tue 22 | import, comparison, whitelist, unit tests | ✅ Run mode (moved up from Wed), importer variants (legacy `connections.json`, ms timestamps, HTML dates), exact-key bug fix, +23 tests. ⏳ owner still to try a real export locally |
-| Wed 23 | activity, suspicion, decision, browser foundation | ✅ observation templates + shortcuts, "age?" correctness fix, real-export check, Pending Requests page + schema v2, +15 tests. ⏳ live instagram.com session needs the owner (their login): checklist in TESTING.md |
+| Wed 23 | activity, suspicion, decision, browser foundation | ✅ observation templates + shortcuts, "age?" correctness fix, real-export check, Pending Requests page, Changes page, Unverifiable filter, schema v2/v3, dashboard summary, usability pass over all pages, +26 tests. ⏳ live instagram.com session needs the owner (their login): checklist in TESTING.md |
 | Thu 24 | UI, review center, history, integration tests | UI usability pass, bug fixing, prepare for Prompt 2 design system |
 | Fri 25 | final testing, demo, packaging, docs | screenshots, final test run, release notes, rebuild exe |
 
 ## Bugs found & fixed (Wed 23)
+- Usability pass (screenshots of every page): an empty Name column pushed columns off-screen
+  → removed; the Dashboard didn't mention pending requests or changes → summary line + buttons.
 0. "Cancelled ✓ & next" button lost its "&" (Qt mnemonic) → escaped (screenshot review).
 1. An untouched age field recorded "0 days ago", which could turn an account "recently active"
    without evidence → blank "age?" and a refusal to save (tests added).

@@ -17,7 +17,7 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 
 | Date | Python | Result | Lint |
 |---|---|---|---|
-| 2026-12-23 | 3.11.9 (Windows 11) | **157 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
+| 2026-12-23 | 3.11.9 (Windows 11) | **168 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
 | 2026-12-22 | 3.11.9 (Windows 11) | 142 passed, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
 | 2026-12-21 | 3.11.9 (Windows 11) | 119 passed, 0 failed, 0 skipped (incl. 4 real-browser tests on Edge) | ruff: all checks passed |
 
@@ -29,6 +29,8 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 | Import ZIP | `test_zip_import_new_and_old_formats`, `test_unsafe_zip_member_paths_are_skipped`, `test_zip_bomb_ratio_is_skipped`, `test_not_a_zip_raises` |
 | Import HTML | `test_html_export`, `test_json_preferred_over_html_when_both_present`, `test_html_export_dates_are_parsed_when_recognised`, `test_html_date_formats`, `test_html_date_rejects_invalid` |
 | Export format variants | `test_legacy_connections_json`, `test_millisecond_timestamps`, `test_similarly_named_lists_are_not_mistaken_for_following` |
+| Changes between imports | `test_changes.py`: two-import diff, per-list comparison when an import lacks a list, failed imports ignored, v2→v3 baseline backfill, delete-all, demo page |
+| Unverifiable filter | `test_changes.py::test_unverifiable_requires_checked_private_nonfollower_without_strong_signals`, `test_recent_content_is_not_unverifiable`, `test_unverifiable_filter_on_non_followers_page` |
 | Pending follow requests | `test_pending.py`: new/old/HTML formats, `recent_follow_requests` ignored, newest-first order, re-import sync, undo, delete-all, v1→v2 upgrade, page flow |
 | Malformed files | `test_malformed_json_is_reported_not_crashing`, `test_no_relationship_data_raises`, `test_relationships.py::test_failed_import_is_recorded` |
 | Duplicate usernames | `test_duplicates_are_removed_with_normalization`, `test_directory_import_and_multiple_follower_pages` |

@@ -19,6 +19,7 @@ from app.context import AppContext
 from app.ui.pages.accounts import ActivityPage, FollowingPage, NonFollowersPage, SuspiciousPage
 from app.ui.pages.base import Page
 from app.ui.pages.browser_review import BrowserReviewPage
+from app.ui.pages.changes import ChangesPage
 from app.ui.pages.dashboard import DashboardPage
 from app.ui.pages.history import HistoryPage
 from app.ui.pages.import_page import ImportPage
@@ -33,6 +34,7 @@ NAV = [
     ("following", "Following", FollowingPage),
     ("non_followers", "Non-Followers", NonFollowersPage),
     ("pending", "Pending Requests", PendingRequestsPage),
+    ("changes", "Changes", ChangesPage),
     ("activity", "Activity Analysis", ActivityPage),
     ("suspicious", "Suspicious Accounts", SuspiciousPage),
     ("review", "Review Center", ReviewPage),

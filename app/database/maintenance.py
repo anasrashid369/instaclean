@@ -18,6 +18,7 @@ from app.database.models import (
     ImportSession,
     PendingRequest,
     ProtectedAccount,
+    RelationshipSnapshot,
     ReviewRecord,
 )
 from app.database.session import CURRENT_SCHEMA_VERSION, Database
@@ -100,6 +101,7 @@ def delete_all_data(db: Database, *, browser_profile: Path | None = None) -> Non
             AccountModel,
             ProtectedAccount,
             PendingRequest,
+            RelationshipSnapshot,
             ImportSession,
         ):
             s.execute(delete(model))

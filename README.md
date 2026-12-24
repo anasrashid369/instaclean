@@ -51,6 +51,10 @@ review workflow, while **you** stay in control of every unfollow.
   marks a profile that won't open, and `Esc` stops. It shows live progress and pace, warns at a
   configurable daily soft limit, skips profiles that return an HTTP error, and pauses on a login
   or checkpoint page. It never clicks anything on Instagram.
+- **Changes between imports**: who followed or unfollowed you, and whom you followed or
+  unfollowed, since your previous data download.
+- **Unverifiable filter**: non-followers you checked that are private with nothing visible.
+  It's labelled honestly as "can't verify", not as bot or inactive, so you can decide quickly.
 - **Pending follow requests**: every request you sent that hasn't been accepted, newest first,
   with how long it has been waiting. Open each profile, cancel it on Instagram yourself, then
   press `Ctrl+Enter` to mark it and move to the next one.
@@ -168,7 +172,6 @@ pyinstaller --noconfirm instaclean.spec
 ## Roadmap
 
 - Full visual design system (dark mode, icons, charts)
-- Diff view between two imports (new followers, people who unfollowed you)
 - Optional encrypted database at rest
 - Signed installer (MSIX/Inno Setup)
 

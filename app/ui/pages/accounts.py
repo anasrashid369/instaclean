@@ -27,7 +27,6 @@ from app.ui.widgets import (
 )
 
 USERNAME = Column("Username", lambda r: r.username, lambda v: f"@{v}", width=200)
-NAME = Column("Name", lambda r: r.display_name, width=150)
 FOLLOWS_BACK = Column("Follows back", lambda r: r.is_follower, width=90)
 FOLLOWED_ON = Column("Followed on", lambda r: r.followed_at, width=100)
 ACTIVITY = Column("Activity", lambda r: r.activity_status, label, width=150,
@@ -40,6 +39,9 @@ RECOMMENDATION = Column("Recommendation", lambda r: r.category, label, width=170
                         tooltip=lambda r: "\n".join(r.recommendation_reasons))
 REVIEW = Column("Review", lambda r: r.review_state, label, width=150)
 PROTECTED = Column("Protected", lambda r: r.protected, width=80)
+PROFILE = Column("Profile seen", lambda r: r.profile_summary(), width=230,
+                 tooltip=lambda r: "Weak signs never count as proof on their own."
+                 if r.weak_signals else "")
 
 
 def details_html(r: AccountRow) -> str:
@@ -157,8 +159,7 @@ class AccountListPage(Page):
 class FollowingPage(AccountListPage):
     title = "Following"
     subtitle = "Everyone you follow, according to your latest import."
-    columns = [USERNAME, NAME, FOLLOWS_BACK, FOLLOWED_ON, ACTIVITY, QUALITY, RECOMMENDATION,
-               PROTECTED]
+    columns = [USERNAME, FOLLOWS_BACK, FOLLOWED_ON, ACTIVITY, QUALITY, RECOMMENDATION, PROTECTED]
     filters = [("All accounts you follow", None),
                ("Follow you back", lambda r: r.is_follower),
                ("Don't follow you back", lambda r: not r.is_follower),
@@ -168,13 +169,18 @@ class FollowingPage(AccountListPage):
 
 class NonFollowersPage(AccountListPage):
     title = "Non-Followers"
-    subtitle = "Accounts you follow that do not follow you back (Following − Followers)."
-    columns = [USERNAME, NAME, FOLLOWED_ON, ACTIVITY, LAST_EVIDENCE, RECOMMENDATION, REVIEW,
+    subtitle = ("Accounts you follow that do not follow you back (Following − Followers). "
+                "“Unverifiable” = you checked: private, nothing dated visible. That is not proof "
+                "of a bot or of inactivity; the decision is yours.")
+    columns = [USERNAME, FOLLOWED_ON, ACTIVITY, LAST_EVIDENCE, PROFILE, RECOMMENDATION, REVIEW,
                PROTECTED]
     filters = [("All non-followers", None),
                ("Not protected", lambda r: not r.protected),
                ("Protected", lambda r: r.protected),
-               ("Potentially inactive too", lambda r: r.activity_status == "potentially_inactive")]
+               ("Potentially inactive too", lambda r: r.activity_status == "potentially_inactive"),
+               ("Unverifiable: private, nothing visible",
+                lambda r: r.unverifiable and not r.protected),
+               ("Not checked yet", lambda r: r.profile_observed_at is None)]
     export_name = "non_followers.csv"
 
     def rows(self) -> list[AccountRow]:

@@ -99,6 +99,15 @@ def seed_demo(ctx, *, seed: int = 42, size: int = 120) -> dict[str, int]:  # typ
         if name not in taken:
             taken.add(name)
             pending.append(name)
+    # An earlier export, so the Changes page has something to compare: a few accounts you
+    # since unfollowed, a few new follows, and followers gained and lost.
+    gone = [f"demo.old_{prng.choice(_NOUN)}{i}" for i in range(3)]
+    lost_fans = [f"demo.left_{prng.choice(_NOUN)}{i}" for i in range(4)]
+    earlier = write_synthetic_export(
+        ctx.paths.root / "demo_export_earlier.zip", following[:-5] + gone,
+        mutual[: len(mutual) - 6] + fans + lost_fans, now=now, seed=seed + 2)
+    if not ctx.importer.import_paths(earlier).ok:
+        raise RuntimeError("demo baseline import failed")
     zip_path = write_synthetic_export(ctx.paths.root / "demo_export.zip", following,
                                       mutual + fans, now=now, seed=seed, pending=pending)
     report = ctx.importer.import_paths(zip_path)
@@ -136,7 +145,8 @@ def seed_demo(ctx, *, seed: int = 42, size: int = 120) -> dict[str, int]:  # typ
     for u in buckets["empty"]:  # nothing visible (private/empty) → insufficient evidence
         inspect(u, [none(ContentType.POST, now=now, source=src),
                     none(ContentType.REEL, now=now, source=src)],
-                ProfileObservationInput(is_private=True, has_profile_photo=False, observed_at=now))
+                ProfileObservationInput(is_private=True, has_profile_photo=False, post_count=0,
+                                        observed_at=now))
     for u in buckets["spam"]:
         inspect(u, [seen(ContentType.POST, rng.randint(0, 10), now=now, source=src)],
                 ProfileObservationInput(

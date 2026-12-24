@@ -63,14 +63,18 @@ class DashboardPage(Page):
 
         self.last_import = QLabel()
         self.last_import.setObjectName("muted")
+        self.extras = QLabel()
+        self.extras.setWordWrap(True)
         actions = QHBoxLayout()
         for text, page in (("Import data", "import"), ("Open Review Center", "review"),
-                           ("Browser review", "browser")):
+                           ("Browser review", "browser"), ("Pending requests", "pending"),
+                           ("Changes", "changes")):
             btn = QPushButton(text)
             btn.clicked.connect(lambda _=False, p=page: self.win.go(p))
             actions.addWidget(btn)
         actions.addStretch(1)
         foot = QVBoxLayout()
+        foot.addWidget(self.extras)
         foot.addWidget(self.last_import)
         foot.addLayout(actions)
         self.layout_.addLayout(foot)
@@ -99,3 +103,20 @@ class DashboardPage(Page):
             f"Last import: {fmt_datetime(st.last_import_at)} from {st.last_import_source} "
             f"({st.imports} successful import(s))" if st.last_import_at else "No imports yet."
         )
+        pending, cancelled = self.ctx.pending.counts()
+        cs = self.ctx.changes.latest()
+        parts = [f"<b>{pending}</b> follow request(s) you sent are still pending"
+                 + (f" ({cancelled} marked cancelled)" if cancelled else "") + "."]
+        if cs.followers.comparable or cs.following.comparable:
+            bits = []
+            if cs.followers.comparable:
+                bits.append(f"followers +{len(cs.followers.added)} / "
+                            f"−{len(cs.followers.removed)}")
+            if cs.following.comparable:
+                bits.append(f"following +{len(cs.following.added)} / "
+                            f"−{len(cs.following.removed)}")
+            parts.append("Since your previous import: " + ", ".join(bits) + ".")
+        elif st.imports:
+            parts.append("Import a newer data download later to see who followed or unfollowed "
+                         "you.")
+        self.extras.setText(" ".join(parts) if st.imports else "")

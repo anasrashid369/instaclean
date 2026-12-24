@@ -97,17 +97,8 @@ def _url_indicators(url: str) -> list[tuple[str, float]]:
     return found
 
 
-def assess_suspicion(evidence: ProfileEvidence) -> SuspicionResult:
-    strong: list[tuple[str, float]] = []
-    for flag in sorted(evidence.flags):
-        strong.append((f"Reviewer observed: {label(flag).lower()}.", FLAG_WEIGHTS[flag]))
-    if evidence.bio:
-        bio_hits = [name for name, pat in BIO_PATTERNS.items() if pat.search(evidence.bio)]
-        for name in bio_hits[:2]:
-            strong.append((f"Bio contains {name} language.", 2.0))
-    if evidence.external_url:
-        strong.extend(_url_indicators(evidence.external_url))
-
+def weak_signals(evidence: ProfileEvidence) -> list[str]:
+    """Signals that never count as suspicious on their own (see module docstring)."""
     weak: list[str] = []
     if evidence.has_profile_photo is False:
         weak.append("no profile photo")
@@ -123,6 +114,21 @@ def assess_suspicion(evidence: ProfileEvidence) -> SuspicionResult:
         weak.append("no posts")
     if _DIGIT_HEAVY.search(evidence.username):
         weak.append("digit-heavy username")
+    return weak
+
+
+def assess_suspicion(evidence: ProfileEvidence) -> SuspicionResult:
+    strong: list[tuple[str, float]] = []
+    for flag in sorted(evidence.flags):
+        strong.append((f"Reviewer observed: {label(flag).lower()}.", FLAG_WEIGHTS[flag]))
+    if evidence.bio:
+        bio_hits = [name for name, pat in BIO_PATTERNS.items() if pat.search(evidence.bio)]
+        for name in bio_hits[:2]:
+            strong.append((f"Bio contains {name} language.", 2.0))
+    if evidence.external_url:
+        strong.extend(_url_indicators(evidence.external_url))
+
+    weak = weak_signals(evidence)
 
     strong_score = sum(w for _, w in strong)
     reviewed = evidence.profile_observed_at is not None and (

@@ -140,7 +140,7 @@ def test_delete_all_clears_pending(file_ctx, tmp_path):
     assert file_ctx.pending.list() == []
 
 
-def test_v1_database_upgrades_to_v2(tmp_path):
+def test_v1_database_upgrades_to_current(tmp_path):
     path = tmp_path / "old.sqlite3"
     Database(path).initialize().dispose()
     con = sqlite3.connect(path)  # simulate a database created by the v1 app
@@ -149,7 +149,7 @@ def test_v1_database_upgrades_to_v2(tmp_path):
     con.commit()
     con.close()
     db = Database(path).initialize()
-    assert db.schema_version() == CURRENT_SCHEMA_VERSION == 2
+    assert db.schema_version() == CURRENT_SCHEMA_VERSION
     with sqlite3.connect(path) as con:
         assert con.execute("SELECT count(*) FROM pending_requests").fetchone() == (0,)
     db.dispose()

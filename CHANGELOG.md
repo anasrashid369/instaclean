@@ -4,12 +4,22 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- **Changes** page: who started following you, who stopped, whom you followed and unfollowed,
+  between your two most recent imports. Every import now stores its lists (schema v3); on
+  upgrade the current lists become the baseline, so the next import is compared right away.
+  Notes say plainly that a "lost" follower may also be a deactivated account.
+- **Unverifiable** filter on Non-Followers: accounts you checked that are private with nothing
+  dated visible and no strong spam signals. It is labelled as "can't verify", never as bot or
+  inactive. A new "Profile seen" column lists what you saw (private, posts, weak signs).
+- Dashboard shows pending requests and the changes since your previous import.
+- Demo mode includes an earlier import (for Changes) and private, empty non-followers.
 - **Pending Requests** page: follow requests you sent that were not accepted yet, read from
   `pending_follow_requests` (2025+ `label_values` format, older format and HTML), listed newest
   first with how long each has been waiting. Open profile (Ctrl+O), "Cancelled on Instagram ✓
   & next" (Ctrl+Enter), undo, filters and CSV export. You cancel on Instagram; InstaClean only
   records it. Re-imports drop requests that are no longer pending and keep your marks.
-- Database schema v2 (`pending_requests` table), with an automatic in-place upgrade from v1.
+- Database schema v2 (`pending_requests` table) and v3 (`relationship_snapshots`), with
+  automatic in-place upgrades.
 - Import summary explains why Following can be higher than the count on your profile
   (Instagram's file still lists accounts deactivated or deleted later).
 - **Run mode**: an always-on-top panel for assisted *manual* cleanup of the approved list, with
@@ -23,6 +33,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Browser Review shortcuts: Alt+←/→, Ctrl+O, Ctrl+S, Ctrl+Enter.
 - Importer: legacy `connections.json` (2018–2020) exports, millisecond timestamps, follow dates
   in HTML exports (English format; locale-independent parsing; unparsed dates reported).
+
+### Changed
+- Removed the empty Name column from Following and Non-Followers. Exports almost never
+  include names, and the column pushed other columns off-screen.
 
 ### Fixed
 - Observation form: an untouched age field silently recorded "0 days ago", which could mark an

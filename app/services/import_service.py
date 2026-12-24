@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app.core.enums import ReviewState
 from app.core.errors import ExportImportError
-from app.database.models import Account, ImportSession
+from app.database.models import Account, ImportSession, RelationshipSnapshot
 from app.database.session import Database
 from app.importers.instagram_export import ParsedExport, parse_export
 from app.services.analysis_service import AnalysisService
@@ -131,6 +131,13 @@ class ImportService:
                     "this export's following list (the export may predate the unfollow); "
                     "they stay out of the review queue."
                 )
+
+            if parsed.has_following:
+                s.add(RelationshipSnapshot(import_id=session_id, kind="following",
+                                           usernames=sorted(parsed.following)))
+            if parsed.has_followers:
+                s.add(RelationshipSnapshot(import_id=session_id, kind="followers",
+                                           usernames=sorted(parsed.followers)))
 
             pending_count: int | None = None
             if parsed.has_pending:
