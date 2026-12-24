@@ -16,15 +16,19 @@
 - [x] CHANGELOG.md
 - [x] DEVELOPMENT_STATUS.md
 - [x] docs/GITHUB.md: description, topics, release instructions
-- [x] Screenshots embedded in README (6 pages)
+- [x] Screenshots embedded in README (8 pages)
+- [x] DESIGN_SYSTEM.md, UI_UX_GUIDELINES.md, VISUAL_QA.md
+- [x] Third-party asset licences credited (Inter OFL, Lucide ISC) and shipped next to the assets
 
 ## Quality gates
 - [x] `pytest` green
 - [x] `ruff check .` clean
-- [x] PyInstaller build starts (`dist/InstaClean/InstaClean.exe --demo`)
+- [x] PyInstaller build starts (`dist/InstaClean/InstaClean.exe --demo`), with fonts, icons and app icon bundled
+- [x] Visual QA at 1280×720, 1366×768, 1600×900, 1920×1080 (VISUAL_QA.md)
 - [x] Real export imported locally; counts match the export files
 - [ ] Live instagram.com check (owner's login): checklist in TESTING.md
 
 ## GitHub settings (manual, in the web UI)
 - [ ] Description and topics from docs/GITHUB.md
-- [ ] Tag `v1.0.0` and GitHub release with `InstaClean-1.0.0-win64.zip` and `docs/RELEASE_NOTES_v1.0.0.md`
+- [x] Tag `v1.0.0` and GitHub release with `InstaClean-1.0.0-win64.zip` (verified 2026-12-24)
+- [ ] Tag `v1.1.0` and GitHub release with `InstaClean-1.1.0-win64.zip` and `docs/RELEASE_NOTES_v1.1.0.md`

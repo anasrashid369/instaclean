@@ -15,6 +15,10 @@ CHANGE_LABELS = {
 }
 
 
+CHANGE_TONE = {"new_follower": "positive", "lost_follower": "warning",
+               "you_followed": "info", "you_unfollowed": "neutral"}
+
+
 def _describe(lc: ListChange, noun: str) -> str:
     if lc.after is None:
         return f"{noun}: no import yet."
@@ -33,20 +37,23 @@ class ChangesPage(Page):
     def __init__(self, win) -> None:  # type: ignore[no-untyped-def]
         super().__init__(win)
         self.info = QLabel()
-        self.info.setObjectName("muted")
+        self.info.setObjectName("meta")
         self.info.setWordWrap(True)
         self.layout_.addWidget(self.info)
         self._unfollowed_by_you: set[str] = set()
         self.table = TablePanel([
-            Column("Change", lambda r: r.change, lambda v: CHANGE_LABELS.get(v, v), width=190),
+            Column("Change", lambda r: r.change, lambda v: CHANGE_LABELS.get(v, v), width=210,
+                   tone=lambda r: CHANGE_TONE.get(r.change, "none")),
             Column("Username", lambda r: r.username, lambda v: f"@{v}", width=230),
             Column("Seen in import of", lambda r: r.after, fmt_datetime, width=150),
             Column("Note", self._note),
         ], filters=[("All changes", None)] + [
             (label, (lambda r, k=key: r.change == k)) for key, label in CHANGE_LABELS.items()],
+            empty_title="No changes yet",
             empty_text="No changes to show yet. Changes appear after your second import.",
             on_export=self._export)
         self.layout_.addWidget(self.table, 1)
+        self.table.count_noun = "changes"
 
     def _note(self, r: ChangeRow) -> str:
         if r.change == "lost_follower":

@@ -14,7 +14,9 @@ from app.database.models import (
     AccountAssessment,
     CleanupHistory,
     ImportSession,
+    PendingRequest,
     ProtectedAccount,
+    ReviewRecord,
 )
 from app.database.session import Database
 from app.services.suspicion import ProfileEvidence, weak_signals
@@ -103,6 +105,25 @@ class DashboardStats:
     last_import_at: datetime | None = None
     last_import_source: str | None = None
     imports: int = 0
+
+
+@dataclass(frozen=True)
+class Event:
+    """A real, recorded application event for the dashboard's activity feed."""
+
+    at: datetime
+    kind: str  # import, import_failed, a review action, protect or cancel_request
+    text: str
+    tone: str  # see theme.TONES
+
+
+_REVIEW_TEXT = {
+    "approve": ("Approved @{u} for manual unfollow", "info"),
+    "complete": ("Recorded your manual unfollow of @{u}", "positive"),
+    "reject": ("Kept @{u} (recommendation rejected)", "neutral"),
+    "skip": ("Skipped @{u} for now", "neutral"),
+    "reset": ("Returned @{u} to the review queue", "neutral"),
+}
 
 
 @dataclass
@@ -212,6 +233,39 @@ class QueryService:
                 st.last_import_at = last.finished_at or last.started_at
                 st.last_import_source = last.source_name
         return st
+
+    def recent_events(self, limit: int = 12) -> list[Event]:
+        """Newest first, merged from imports, review actions, protection and pending requests.
+        (Protect actions come from the whitelist table, so each appears once.)"""
+        events: list[Event] = []
+        with self.db.session() as s:
+            for i in s.scalars(select(ImportSession).where(ImportSession.status != "running")
+                               .order_by(ImportSession.started_at.desc()).limit(limit)):
+                when = i.finished_at or i.started_at
+                if i.status == "success":
+                    events.append(Event(when, "import", f"Imported {i.source_name}: "
+                                        f"{i.following_count:,} following, "
+                                        f"{i.followers_count:,} followers", "positive"))
+                else:
+                    events.append(Event(when, "import_failed",
+                                        f"Import failed: {i.source_name}", "danger"))
+            for r in s.scalars(select(ReviewRecord).where(ReviewRecord.action != "protect")
+                               .order_by(ReviewRecord.created_at.desc()).limit(limit)):
+                text, tone = _REVIEW_TEXT.get(r.action, ("{u}: " + r.action, "neutral"))
+                events.append(Event(r.created_at, r.action, text.format(u=r.username), tone))
+            for pa in s.scalars(select(ProtectedAccount)
+                                .order_by(ProtectedAccount.created_at.desc()).limit(limit)):
+                events.append(Event(pa.created_at, "protect", f"Protected @{pa.username}",
+                                    "neutral"))
+            cancelled = PendingRequest.cancelled_at
+            for pr in s.scalars(select(PendingRequest).where(cancelled.is_not(None))
+                                .order_by(cancelled.desc()).limit(limit)):
+                assert pr.cancelled_at is not None
+                events.append(Event(pr.cancelled_at, "cancel_request",
+                                    f"Marked the follow request to @{pr.username} as cancelled",
+                                    "neutral"))
+        events.sort(key=lambda e: e.at, reverse=True)
+        return events[:limit]
 
     def import_history(self) -> list[ImportHistoryRow]:
         with self.db.session() as s:

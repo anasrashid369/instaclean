@@ -149,6 +149,8 @@ injection. Delete-all wipes records and the browser profile.
 ## 9. Directory layout
 ```
 app/        core/ importers/ database/ services/ browser/ ui/ utils/  context.py
+assets/     fonts/ (Inter, OFL), icons/ (Lucide, ISC), app.ico; resolved via theme.asset_dir()
+tools/      screenshots.py (visual QA renders from demo data)
 tests/      unit + integration + pytest-qt + optional real-browser tests
 assets/     icons (future)        docs/  screenshots & extra docs
 data/       runtime data (git-ignored)   exports/  user CSV exports (git-ignored)

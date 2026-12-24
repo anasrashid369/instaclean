@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from pydantic import ValidationError
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -12,13 +13,14 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QFrame,
     QGridLayout,
     QGroupBox,
-    QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -95,27 +97,22 @@ class ObservationForm(QWidget):
         form = QFormLayout(self.profile_box)
         self.bio = QPlainTextEdit()
         self.bio.setPlaceholderText("Paste or type the bio (leave empty if the bio is empty)")
-        self.bio.setFixedHeight(56)
+        self.bio.setFixedHeight(64)
         self.link = QLineEdit(placeholderText="https://…")
         self.photo = self._tri("Has profile photo")
         self.private = self._tri("Private account")
         self.followers, self.following, self.posts = (self._count() for _ in range(3))
-        counts = QHBoxLayout()
-        for lbl, w in (("Followers", self.followers), ("Following", self.following),
-                       ("Posts", self.posts)):
-            counts.addWidget(QLabel(lbl))
-            counts.addWidget(w)
         form.addRow("Bio", self.bio)
         form.addRow("Profile link", self.link)
-        tri = QHBoxLayout()
-        tri.addWidget(QLabel("Photo"))
-        tri.addWidget(self.photo)
-        tri.addWidget(QLabel("Private"))
-        tri.addWidget(self.private)
-        form.addRow(tri)
-        form.addRow(counts)
+        form.addRow("Profile photo", self.photo)
+        form.addRow("Private", self.private)
+        # one field per row: the form stays narrow enough for 1280-px windows
+        for lbl, w in (("Followers", self.followers), ("Following", self.following),
+                       ("Posts", self.posts)):
+            form.addRow(lbl, w)
         self.flags: dict[SuspicionFlag, QCheckBox] = {}
         flag_box = QVBoxLayout()
+        flag_box.setSpacing(2)
         for f in SuspicionFlag:
             cb = QCheckBox(label(f))
             self.flags[f] = cb
@@ -256,10 +253,20 @@ class ObservationDialog(QDialog):
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
+        # The form is taller than a 768-px screen: it scrolls, and the buttons stay visible.
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(self.form)
         lay = QVBoxLayout(self)
-        lay.addWidget(self.form)
+        lay.addWidget(scroll, 1)
         lay.addWidget(self.error)
         lay.addWidget(buttons)
+        width = self.form.minimumSizeHint().width() + 48
+        screen = (parent.screen() if parent is not None else self.screen()).availableGeometry()
+        height = min(self.form.sizeHint().height() + 90, int(screen.height() * 0.9))
+        self.resize(width, height)
 
     def _accept(self) -> None:
         try:

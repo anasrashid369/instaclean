@@ -4,12 +4,19 @@
 from PyInstaller.utils.hooks import collect_data_files
 
 datas = collect_data_files("playwright", includes=["driver/**/*"])
+# UI assets: Inter fonts (OFL), Lucide icons (ISC) with their licence files, app icon.
+datas += [
+    ("assets/fonts", "assets/fonts"),
+    ("assets/icons", "assets/icons"),
+    ("assets/app.ico", "assets"),
+    ("assets/app.png", "assets"),
+]
 
 a = Analysis(
     ["run_instaclean.py"],
     pathex=["."],
     datas=datas,
-    hiddenimports=["sqlalchemy.dialects.sqlite"],
+    hiddenimports=["sqlalchemy.dialects.sqlite", "PySide6.QtSvg"],
     excludes=[
         "tkinter", "pytest", "pytestqt", "ruff",
         "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
@@ -24,6 +31,8 @@ exe = EXE(
     exclude_binaries=True,
     name="InstaClean",
     console=False,
+    icon="assets/app.ico",
+    version="version_info.txt",
     upx=False,
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="InstaClean", upx=False)

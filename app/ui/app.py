@@ -42,12 +42,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     from PySide6.QtWidgets import QApplication
 
+    from app.ui.branding import app_icon
     from app.ui.main_window import MainWindow
-    from app.ui.style import STYLESHEET
+    from app.ui.theme import apply_theme
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
-    app.setStyleSheet(STYLESHEET)
+    apply_theme(app)
+    app.setWindowIcon(app_icon())
     ctx = build_context(args)
     logging.getLogger(__name__).info("starting (demo=%s)", args.demo)
     win = MainWindow(ctx)

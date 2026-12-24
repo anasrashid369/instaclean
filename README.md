@@ -17,6 +17,8 @@ review workflow, while **you** stay in control of every unfollow.
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Review Center](docs/screenshots/review.png) | ![Browser Review](docs/screenshots/browser.png) |
 | **Non-Followers** | **Pending Requests** | **Changes** |
 | ![Non-Followers](docs/screenshots/non_followers.png) | ![Pending Requests](docs/screenshots/pending.png) | ![Changes](docs/screenshots/changes.png) |
+| **Protected Accounts** | **Import Data** | |
+| ![Protected Accounts](docs/screenshots/protected.png) | ![Import Data](docs/screenshots/import.png) | |
 
 ## Features
 
@@ -63,6 +65,11 @@ review workflow, while **you** stay in control of every unfollow.
 - **Cleanup history and review log**: a full audit trail, exportable to CSV.
 - **Local data management**: backup and restore, delete all data, privacy-conscious logs.
 - **Demo mode**: a separate synthetic dataset that runs through the real import pipeline.
+- **Designed interface**: a dark-first design system with tokens, Inter and Lucide icons, an
+  evidence-first account detail panel, undo for reversible actions, keyboard shortcuts
+  throughout, and layouts checked at 1280×720 to 1920×1080. See
+  [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), [UI_UX_GUIDELINES.md](UI_UX_GUIDELINES.md) and
+  [VISUAL_QA.md](VISUAL_QA.md).
 
 ## Architecture
 
@@ -73,7 +80,9 @@ app/
   database/    SQLAlchemy models, sessions, schema migrations, backup/restore
   services/    pure engines (activity, suspicion, decision) + transactional services
   browser/     Playwright controller on a worker thread, URL policy, review navigator
-  ui/          PySide6 main window and pages
+  ui/          PySide6 main window, pages, components; theme.py holds every design token
+assets/        Inter font, Lucide icons (with licences), app icon
+tools/         screenshots.py: renders every screen from demo data for visual QA
 tests/         unit, integration, pytest-qt UI and optional real-browser tests
 ```
 
@@ -151,9 +160,10 @@ opens local synthetic pages and never instagram.com.
 pytest                     # all tests; real-browser tests skip if no browser is available
 pytest -m "not browser"    # skip real-browser tests
 ruff check .
+python tools/screenshots.py qa-shots --empty --dialogs   # visual QA renders (demo data)
 ```
 
-See [TESTING.md](TESTING.md).
+See [TESTING.md](TESTING.md) and [VISUAL_QA.md](VISUAL_QA.md).
 
 ## Building the Windows executable
 
@@ -178,10 +188,14 @@ pyinstaller --noconfirm instaclean.spec
 
 ## Roadmap
 
-- Full visual design system (dark mode, icons, charts)
+- Light theme (the tokens already support a second palette)
 - Optional encrypted database at rest
 - Signed installer (MSIX/Inno Setup)
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+Bundled third-party assets: [Inter](https://rsms.me/inter/) font, SIL Open Font License 1.1
+(`assets/fonts/OFL-Inter.txt`). [Lucide](https://lucide.dev) icons, ISC License
+(`assets/icons/LICENSE-lucide.txt`).

@@ -8,13 +8,12 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
     QScrollArea,
-    QTextBrowser,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -23,15 +22,25 @@ from app.browser.controller import ReviewNavigator
 from app.core.enums import ObservationSource, ReviewAction, ReviewState
 from app.core.errors import InstaCleanError
 from app.services.cleanup_run import CleanupRun, RunSummary
+from app.ui.account_detail import AccountDetail
 from app.ui.observation_form import ObservationForm
-from app.ui.pages.accounts import details_html
 from app.ui.pages.base import Page
 from app.ui.pages.review import MANUAL_NOTICE, confirm_manual_unfollow
 from app.ui.run_mode import RUN_INTRO, RunModeWindow, start_of_local_day
+from app.ui.theme import T, dot, icon
 from app.ui.widgets import confirm, show_error, watch_future
 
 SOURCES = [("Review queue", "queue"), ("Approved — awaiting manual unfollow", "approved"),
            ("All non-followers", "non_followers"), ("All accounts you follow", "following")]
+
+
+DECISION_TIPS = {
+    "approve": "Approve: add to your unfollow to-do list (you unfollow manually)",
+    "reject": "Keep: decide to keep following this account",
+    "skip": "Skip: decide later",
+    "protect": "Protect: add to the whitelist so it is never suggested",
+    "complete": "Record that you already unfollowed this account yourself on Instagram",
+}
 
 
 class BrowserReviewPage(Page):
@@ -56,13 +65,18 @@ class BrowserReviewPage(Page):
         self.auto_open.setChecked(True)
         self.browser_status = QLabel("Browser not started")
         self.browser_status.setObjectName("muted")
-        self.run_btn = QPushButton("▶ Run mode (approved list)")
+        self.run_btn = QPushButton("Run mode (approved list)")
         self.run_btn.setObjectName("primary")
+        self.run_btn.setIcon(icon("play", T.on_accent))
+        self.launch_btn.setIcon(icon("globe", T.text_2))
         self.run_btn.setToolTip("Step through approved accounts quickly: you unfollow on "
                                 "Instagram, press Space, and the next profile opens.")
         self.run_btn.clicked.connect(self.start_run)
         self.run_window: RunModeWindow | None = None
-        top.addWidget(QLabel("Accounts:"))
+        top.setSpacing(T.s2)
+        src_label = QLabel("Accounts")
+        src_label.setObjectName("muted")
+        top.addWidget(src_label)
         top.addWidget(self.source)
         top.addWidget(self.launch_btn)
         top.addWidget(self.run_btn)
@@ -70,7 +84,14 @@ class BrowserReviewPage(Page):
         top.addStretch(1)
         self.layout_.addLayout(top)
         self.browser_status.setWordWrap(True)
-        self.layout_.addWidget(self.browser_status)
+        self.browser_status.setObjectName("meta")
+        self.browser_dot = QLabel()
+        state_row = QHBoxLayout()
+        state_row.setSpacing(T.s1)
+        state_row.addWidget(self.browser_dot)
+        state_row.addWidget(self.browser_status, 1)
+        self.layout_.addLayout(state_row)
+        self.set_browser_state("idle")
 
         notice = QLabel(MANUAL_NOTICE + (" <i>Demo mode: profiles open as local synthetic "
                                          "pages, never instagram.com.</i>" if self.ctx.demo
@@ -79,14 +100,26 @@ class BrowserReviewPage(Page):
         notice.setWordWrap(True)
         self.layout_.addWidget(notice)
 
-        body = QHBoxLayout()
-        left = QVBoxLayout()
+        body = QSplitter(Qt.Orientation.Horizontal)
+        body.setChildrenCollapsible(False)
+        left_w = QWidget()
+        left = QVBoxLayout(left_w)
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(T.s2)
         navrow = QHBoxLayout()
-        self.prev_btn = QPushButton("◀ Previous")
+        self.prev_btn = QPushButton("Previous")
+        self.prev_btn.setIcon(icon("chevron-left", T.text_2))
+        self.prev_btn.setToolTip("Previous account (Alt+←)")
         self.open_btn = QPushButton("Open profile")
         self.open_btn.setObjectName("primary")
-        self.next_btn = QPushButton("Next ▶")
+        self.open_btn.setIcon(icon("square-arrow-out-up-right", T.on_accent))
+        self.open_btn.setToolTip("Open this profile in the review browser (Ctrl+O)")
+        self.next_btn = QPushButton("Next")
+        self.next_btn.setIcon(icon("chevron-right", T.text_2))
+        self.next_btn.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.next_btn.setToolTip("Next account (Alt+→)")
         self.position = QLabel("0 / 0")
+        self.position.setObjectName("muted")
         self.prev_btn.clicked.connect(lambda: self._move(self.nav.previous()))
         self.next_btn.clicked.connect(lambda: self._move(self.nav.next()))
         self.open_btn.clicked.connect(self.open_current)
@@ -94,37 +127,48 @@ class BrowserReviewPage(Page):
             navrow.addWidget(w)
         navrow.addStretch(1)
         left.addLayout(navrow)
-        self.detail = QTextBrowser()
+        self.detail = AccountDetail(self.ctx)
         left.addWidget(self.detail, 1)
 
-        decide = QGroupBox("Decision")
-        drow = QHBoxLayout(decide)
+        drow = QHBoxLayout()
+        drow.setSpacing(T.s2)
         self.decision_buttons: dict[str, QPushButton] = {}
-        for key, text in (("approve", "Approve"), ("reject", "Reject (keep)"), ("skip", "Skip"),
-                          ("protect", "Protect"), ("complete", "I unfollowed manually ✓")):
+        for key, text, icon_name in (("approve", "Approve", "check"), ("reject", "Keep", "x"),
+                                     ("skip", "Skip", "chevron-right"),
+                                     ("protect", "Protect", "shield-check"),
+                                     ("complete", "I unfollowed it", "circle-check")):
             b = QPushButton(text)
+            b.setIcon(icon(icon_name, T.text_2))
+            b.setToolTip(DECISION_TIPS[key])
             b.clicked.connect(lambda _=False, k=key: self.decide(k))
             drow.addWidget(b)
             self.decision_buttons[key] = b
-        left.addWidget(decide)
-        body.addLayout(left, 1)
+        drow.addStretch(1)
+        left.addLayout(drow)
+        body.addWidget(left_w)
 
-        right = QVBoxLayout()
+        right_w = QWidget()
+        right = QVBoxLayout(right_w)
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(T.s2)
         self.form = ObservationForm()
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         holder = QWidget()
         hl = QVBoxLayout(holder)
+        hl.setContentsMargins(0, 0, T.s2, 0)
         hl.addWidget(self.form)
         hl.addStretch(1)
         scroll.setWidget(holder)
         right.addWidget(scroll, 1)
         save_row = QHBoxLayout()
-        save = QPushButton("Save observation")
+        save = self.save_btn = QPushButton("Save observation")
         save.setObjectName("primary")
+        save.setToolTip("Save (Ctrl+S)")
         save.clicked.connect(self.save_observation)
         self.save_next = QPushButton("Save && next")
+        self.save_next.setToolTip("Save and move to the next account (Ctrl+Enter)")
         self.save_next.clicked.connect(lambda: self.save_observation(advance=True))
         self.form_status = QLabel()
         self.form_status.setObjectName("muted")
@@ -132,11 +176,17 @@ class BrowserReviewPage(Page):
         save_row.addWidget(self.save_next)
         save_row.addWidget(self.form_status, 1)
         right.addLayout(save_row)
-        body.addLayout(right, 1)
-        self.layout_.addLayout(body, 1)
+        body.addWidget(right_w)
+        # The form never clips: its column gets at least what the form needs, and the
+        # account panel on the left gives way (it wraps text and scrolls).
+        right_w.setMinimumWidth(self.form.minimumSizeHint().width() + 28)
+        left_w.setMinimumWidth(max(300, drow.sizeHint().width()))
+        body.setStretchFactor(0, 4)
+        body.setStretchFactor(1, 5)
+        self.layout_.addWidget(body, 1)
         keys = QLabel("Keys: Alt+← / Alt+→ previous / next · Ctrl+O open profile · Alt+1–4 "
                       "quick fill · Ctrl+S save · Ctrl+Enter save & next")
-        keys.setObjectName("muted")
+        keys.setObjectName("meta")
         self.layout_.addWidget(keys)
         # QShortcut only fires while this page is visible (its parent must be shown).
         for seq, fn in (("Alt+Left", self.prev_btn.click), ("Alt+Right", self.next_btn.click),
@@ -183,14 +233,15 @@ class BrowserReviewPage(Page):
         self.position.setText(f"{pos} / {total}")
         aid = self.nav.current
         row = self.ctx.queries.account(aid) if aid is not None else None
-        for b in (self.prev_btn, self.next_btn, self.open_btn, self.save_next):
+        for b in (self.prev_btn, self.next_btn, self.open_btn, self.save_btn, self.save_next):
             b.setEnabled(row is not None)
         if row is None:
-            self.detail.setHtml("<p>No accounts in this list.</p>")
+            self.detail.show_row(None, "No accounts in this list. Import your data, or pick "
+                                       "another list above.")
             for b in self.decision_buttons.values():
                 b.setEnabled(False)
             return
-        self.detail.setHtml(details_html(row))
+        self.detail.show_row(row)
         state = ReviewState(row.review_state)
         self.decision_buttons["approve"].setEnabled(
             row.actionable and not row.protected and state != ReviewState.APPROVED
@@ -211,8 +262,27 @@ class BrowserReviewPage(Page):
             self.open_current()
 
     # ------------------------------------------------------------- browser
+    #: state → (marker tone, default text). "running" also gates auto-open on other pages.
+    BROWSER_STATES = {
+        "idle": ("none", "Browser not started. It launches on first use, or press Launch "
+                         "browser."),
+        "launching": ("info", "Launching browser…"),
+        "running": ("positive", "Browser running"),
+        "opening": ("info", "Opening profile…"),
+        "error": ("danger", "Browser error. Check that Microsoft Edge or Chrome is installed "
+                            "(Settings → Browser), then launch again."),
+    }
+
+    def set_browser_state(self, state: str, text: str | None = None) -> None:
+        tone, default = self.BROWSER_STATES[state]
+        self.browser_dot.setPixmap(dot(tone))
+        self.browser_status.setText(text or default)
+        if state in ("running", "idle", "error"):
+            self.browser_status.setProperty("running", state == "running")
+        self.launch_btn.setEnabled(state != "launching")
+
     def launch(self) -> None:
-        self.browser_status.setText("Launching browser…")
+        self.set_browser_state("launching")
         watch_future(self, self.win.browser().launch(), self._launched, self._browser_error)
 
     def mark_browser_running(self) -> None:
@@ -246,17 +316,16 @@ class BrowserReviewPage(Page):
         self.run_window = None
         self.run_btn.setEnabled(True)
         self.run_status = f"Run mode finished: {summary.text()}."
-        self.browser_status.setText(self.run_status)
+        self.set_browser_state("running", f"Browser running · {self.run_status}")
         self.win.status(self.run_status)
         self.win.data_changed()
 
     def _launched(self, channel: str) -> None:
-        self.browser_status.setProperty("running", True)
-        self.browser_status.setText(f"Browser running ({channel})")
+        self.set_browser_state("running", f"Browser running ({channel}). You stay in control: "
+                                          "InstaClean only navigates.")
 
     def _browser_error(self, exc: BaseException) -> None:
-        self.browser_status.setProperty("running", False)
-        self.browser_status.setText("Browser error")
+        self.set_browser_state("error")
         show_error(self, "Browser", exc)
 
     def open_current(self) -> None:
@@ -264,7 +333,7 @@ class BrowserReviewPage(Page):
         row = self.ctx.queries.account(aid) if aid is not None else None
         if row is None:
             return
-        self.browser_status.setText(f"Opening @{row.username}…")
+        self.set_browser_state("opening", f"Opening @{row.username}…")
         try:
             fut = self.win.browser().open_profile(row.username)
         except (InstaCleanError, ValueError) as exc:

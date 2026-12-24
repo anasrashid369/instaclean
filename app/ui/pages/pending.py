@@ -7,7 +7,16 @@ from app.core.errors import InstaCleanError
 from app.services.export_service import write_csv
 from app.services.pending_service import CANCELLED, PENDING, PendingRow
 from app.ui.pages.base import Page
-from app.ui.widgets import Column, TablePanel, ask_save_csv, fmt_age, fmt_datetime, watch_future
+from app.ui.theme import T, icon
+from app.ui.widgets import (
+    Column,
+    TablePanel,
+    ask_save_csv,
+    fmt_age,
+    fmt_datetime,
+    install_search_shortcut,
+    watch_future,
+)
 
 _STATUS = {PENDING: "Pending", CANCELLED: "Marked cancelled"}
 
@@ -20,33 +29,43 @@ class PendingRequestsPage(Page):
     def __init__(self, win) -> None:  # type: ignore[no-untyped-def]
         super().__init__(win)
         self.summary = QLabel()
-        self.summary.setObjectName("muted")
+        self.summary.setObjectName("meta")
         self.layout_.addWidget(self.summary)
 
         self.table = TablePanel([
             Column("Requested", lambda r: r.requested_at, fmt_datetime, width=150),
             Column("Waiting", lambda r: r.requested_at, fmt_age, width=110),
             Column("Username", lambda r: r.username, lambda v: f"@{v}", width=220),
-            Column("Status", lambda r: r.status, lambda v: _STATUS.get(v, v), width=140),
+            Column("Status", lambda r: r.status, lambda v: _STATUS.get(v, v), width=160,
+                   tone=lambda r: "neutral" if r.status == CANCELLED else "none"),
             Column("Note", lambda r: "" if r.in_latest_export else
                    "No longer in your latest export (cancellation confirmed)"),
         ], filters=[
             ("Pending", lambda r: r.status == PENDING),
             ("Marked cancelled", lambda r: r.status == CANCELLED),
             ("All", None),
-        ], empty_text="No pending follow requests. Import an export that includes "
+        ], empty_title="No pending requests",
+            empty_text="No pending follow requests. Import an export that includes "
                       "'Followers and following' to see requests you sent.",
             on_export=self._export)
         self.table.activated.connect(lambda _row: self.open_selected())
         self.table.selection_changed.connect(self._update_buttons)
         self.layout_.addWidget(self.table, 1)
+        self.table.count_noun = "requests"
+        install_search_shortcut(self, self.table.search)
 
-        self.open_btn = QPushButton("Open profile  [Ctrl+O]")
+        self.open_btn = QPushButton("Open profile")
+        self.open_btn.setIcon(icon("square-arrow-out-up-right", T.text_2))
+        self.open_btn.setToolTip("Open the profile in the review browser (Ctrl+O)")
         self.open_btn.clicked.connect(self.open_selected)
-        self.cancel_btn = QPushButton("Cancelled on Instagram ✓ && next  [Ctrl+Enter]")
+        self.cancel_btn = QPushButton("Cancelled on Instagram && next")
         self.cancel_btn.setObjectName("primary")
+        self.cancel_btn.setIcon(icon("check", T.on_accent))
+        self.cancel_btn.setToolTip("You cancelled the request on Instagram: mark it and move on "
+                                   "(Ctrl+Enter)")
         self.cancel_btn.clicked.connect(self.mark_cancelled_next)
         self.undo_btn = QPushButton("Undo mark")
+        self.undo_btn.setIcon(icon("undo-2", T.text_2))
         self.undo_btn.clicked.connect(self.undo)
         self.auto_open = QCheckBox("Auto-open next profile")
         self.auto_open.setChecked(True)
@@ -119,11 +138,18 @@ class PendingRequestsPage(Page):
             # The marked row leaves the "Pending" view, so the same position is the next one.
             self.table.table.selectRow(min(view_row, visible - 1))
         self.status_label.setText(f"Marked {n} as cancelled.")
+        self.win.notify(f"Marked {n} request{'s' if n != 1 else ''} as cancelled.", "positive",
+                        ("Undo", lambda ids=[r.id for r in rows]: self._undo_ids(ids)))
         self._update_buttons()
         self.win.data_changed(skip=self)
         if self.auto_open.isChecked() and self.win.browser_page.browser_status.property(
                 "running") and self._current() is not None:
             self.open_selected()
+
+    def _undo_ids(self, ids: list[int]) -> None:
+        self.ctx.pending.undo(ids)
+        self.refresh()
+        self.win.data_changed(skip=self)
 
     def undo(self) -> None:
         rows = [r for r in self.table.selected_rows() if r.status == CANCELLED]

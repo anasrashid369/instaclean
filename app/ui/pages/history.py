@@ -24,12 +24,15 @@ class HistoryPage(Page):
             Column("Why it was recommended", lambda r: " · ".join(
                 x.strip(" •") for x in r.reasons[:3]),
                 tooltip=lambda r: "\n".join(r.reasons)),
-        ], empty_text="No cleanups recorded yet. Approve accounts in the Review Center, "
+        ], empty_title="No cleanups yet",
+            empty_text="No cleanups recorded yet. Approve accounts in the Review Center, "
                       "unfollow them manually, then confirm.", on_export=self._export_cleanups)
         self.log = TablePanel([
             Column("When", lambda r: r.created_at, fmt_datetime, width=140),
             Column("Username", lambda r: r.username, lambda v: f"@{v}", width=200),
-            Column("Action", lambda r: r.action, width=80),
+            Column("Action", lambda r: r.action, lambda v: v.capitalize(), width=110,
+                   tone=lambda r: {"complete": "positive", "approve": "info",
+                                   "protect": "info"}.get(r.action, "neutral")),
             Column("From", lambda r: r.previous_state, label, width=170),
             Column("To", lambda r: r.new_state, label, width=170),
             Column("Category", lambda r: r.category, label, width=150),
@@ -37,7 +40,9 @@ class HistoryPage(Page):
         ], filters=[("All actions", None)] + [(a.capitalize(), (lambda r, v=a: r.action == v))
                                               for a in ("approve", "reject", "skip", "protect",
                                                         "complete", "reset")],
-            empty_text="No review actions yet.", on_export=self._export_log)
+            empty_title="No review actions yet",
+            empty_text="Approve, keep, skip and protect decisions are logged here.",
+            on_export=self._export_log)
         tabs.addTab(self.cleanups, "Cleanup history")
         tabs.addTab(self.log, "Review log")
         self.layout_.addWidget(tabs, 1)

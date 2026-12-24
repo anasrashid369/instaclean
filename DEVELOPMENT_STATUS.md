@@ -1,7 +1,7 @@
 # InstaClean — Development Status
 
 **Target MVP date:** Friday, 25 December 2026
-**Last updated:** Thursday, 24 December 2026 (Day 4): **v1.0.0 release candidate**
+**Last updated:** Thursday, 24 December 2026: **v1.1.0 (design system and UI/UX pass)**; v1.0.0 released
 
 ## Environment (inspected 2026-12-21)
 | Item | Finding | Decision |
@@ -39,7 +39,7 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 ### P1 — Important
 | Feature | Status | Notes |
 |---|---|---|
-| Desktop UI — all 13 pages | 🟡 | functional styling only (design system = Prompt 2) |
+| Desktop UI — all 13 pages | ✅ | v1.1.0 design system: tokens, components, undo, shortcuts, empty states; visual QA at 4 sizes (VISUAL_QA.md) |
 | Browser-assisted review | 🟡 | navigation + manual observation entry; real-browser tests use local pages |
 | Run mode (assisted manual cleanup) | 🟡 | done and tested with a stub browser + real-browser status checks; needs a live instagram.com session (Wed) |
 | CSV exports | ✅ | formula-injection safe |
@@ -50,9 +50,11 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Demo mode (synthetic, separate DB) | ✅ | runs real importer on a synthetic ZIP |
 | PyInstaller build | ✅ | rebuilt 2026-12-24: `dist/InstaClean/` (245 MB), zipped `InstaClean-1.0.0-win64.zip` (97 MB); exe started in demo mode with a fresh data folder: schema v3, both demo imports, all tables populated, no errors in the log |
 | README, TESTING, CHANGELOG, PORTFOLIO_CHECKLIST, docs/GITHUB.md, release notes | ✅ | `docs/RELEASE_NOTES_v1.0.0.md` |
-| Screenshots (demo data only) | ✅ | 6 in `docs/screenshots/`, generated from demo mode; status bar shows no local path |
+| Screenshots (demo data only) | ✅ | 8 in `docs/screenshots/`, rendered by `tools/screenshots.py` from demo data; status bar shows no local path |
+| Design docs | ✅ | DESIGN_SYSTEM.md, UI_UX_GUIDELINES.md, VISUAL_QA.md |
 
 ## Test status
+2026-12-24 (v1.1.0): **174 passed, 0 failed, 0 skipped** (incl. 5 real-browser tests). `ruff` clean.
 2026-12-23: **168 passed, 0 failed, 0 skipped**. `ruff` clean.
 2026-12-22: 142 passed, 0 failed, 0 skipped (`pytest`), including 5 real-browser tests
 (headless Edge, local pages). `ruff check .` clean. See TESTING.md.
@@ -76,7 +78,7 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 | Tue 22 | import, comparison, whitelist, unit tests | ✅ Run mode (moved up from Wed), importer variants (legacy `connections.json`, ms timestamps, HTML dates), exact-key bug fix, +23 tests. ⏳ owner still to try a real export locally |
 | Wed 23 | activity, suspicion, decision, browser foundation | ✅ observation templates + shortcuts, "age?" correctness fix, real-export check, Pending Requests page, Changes page, Unverifiable filter, schema v2/v3, dashboard summary, usability pass over all pages, +26 tests. ⏳ live instagram.com session needs the owner (their login): checklist in TESTING.md |
 | Thu 24 | UI, review center, history, integration tests | ✅ (Fri's work pulled forward) v1.0.0: README screenshots, dashboard alignment fix, exe rebuilt and launch-checked, release ZIP, release notes, final test run (168 passed) |
-| Fri 25 | final testing, demo, packaging, docs | buffer: owner's live instagram.com check, tag and GitHub release (owner runs the commands) |
+| Fri 25 | final testing, demo, packaging, docs | v1.1.0 design pass done early (Thu 24): design system, all pages redesigned, visual QA at 4 sizes, exe rebuilt with assets, docs. Remaining: owner's live instagram.com check, v1.1.0 tag and release (owner runs the commands) |
 
 ## Bugs found & fixed (Wed 23)
 - Usability pass (screenshots of every page): an empty Name column pushed columns off-screen

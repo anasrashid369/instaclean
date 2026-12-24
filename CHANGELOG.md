@@ -4,6 +4,58 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+A design and usability release. The analysis and the database are unchanged: schema v3, no
+migration.
+
+### Added
+- **Design system**: centralised tokens (colour, type, spacing, geometry) in `app/ui/theme.py`
+  with a stylesheet generated from them. Dark-first palette, bundled **Inter** font (OFL) and
+  **Lucide** icons (ISC), hollow vs filled status markers so uncertain states never look
+  like results. Documented in `DESIGN_SYSTEM.md`, `UI_UX_GUIDELINES.md` and `VISUAL_QA.md`.
+- New app icon and brand mark (`app/ui/branding.py`, `assets/app.ico`), plus a Windows version
+  resource on the exe.
+- Grouped sidebar navigation (Overview, Accounts, Cleanup, App) with icons and Ctrl+1–9.
+- **Account detail panel** on every account list, the Review Center and Browser Review. It
+  separates "newest content seen", "none visible (a check, not proof)" and "not checked", and
+  shows confidence, reasons and review history.
+- Dashboard: real metric strips, a **Recent activity** feed built from imports, review
+  decisions, protections and cancelled requests, and an evidence overview.
+- **Undo** from toast notifications for approve, keep, skip, protect, remove protection and
+  "mark request cancelled".
+- Context menus on account tables: Open in Browser Review, Record observation, Protect, Remove
+  protection, Copy username(s).
+- Protected Accounts: edit reason and note, Delete key, Undo after removal, header actions for
+  paste and import.
+- Browser Review: a browser state indicator (idle, launching, opening, running, error with a
+  fix).
+- Esc in search fields clears the search, and a second Esc returns to the table.
+- Specific empty states (icon, title, next step) on every list.
+- `tools/screenshots.py`: renders every screen from demo data at 4 sizes, plus empty-install
+  and dialog renders, for visual QA and the README.
+- 7 UI tests (undo paths, context-menu protect, recent activity, theme assets, Esc), bringing
+  the total to 174.
+
+### Changed
+- All pages were redesigned on the shared components: page header, toolbar, `TablePanel`
+  (32-px rows, dividers, toned status columns, header tooltips, comma-formatted counts),
+  action bars.
+- Review Center: tabs with counts, an approved list labelled "to unfollow", and action
+  buttons disabled without a selection.
+- Import page: numbered steps, a progress state, resolution hints on failure.
+- The observation form fits 1280-px windows. The observation dialog scrolls on short screens.
+- Muted text colour lightened for WCAG AA contrast (4.7:1).
+
+### Fixed
+- Browser Review crashed its detail panel when the selected list was empty.
+- Non-Followers columns overflowed at 1920 px. The duplicate "Protected" column was removed
+  from the screen (CSV export keeps it).
+- The Run mode window rendered with a white background.
+- Checkbox indicators clipped inside the observation form.
+
+### Removed
+- `app/ui/style.py`, replaced by `app/ui/theme.py`.
+
 ## [1.0.0] - 2026-12-24
 First public release.
 

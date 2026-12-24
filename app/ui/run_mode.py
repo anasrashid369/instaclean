@@ -65,6 +65,8 @@ class RunModeWindow(QWidget):
         self._failures_in_row = 0
         self._ended = False
         self.setWindowTitle("InstaClean — Run mode")
+        self.setObjectName("runWindow")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setMinimumWidth(460)
 
         lay = QVBoxLayout(self)
@@ -79,7 +81,7 @@ class RunModeWindow(QWidget):
         lay.addLayout(head)
 
         self.username = QLabel()
-        self.username.setStyleSheet("font-size: 22px; font-weight: 600;")
+        self.username.setObjectName("runUsername")
         self.username.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         lay.addWidget(self.username)
         self.reason = QLabel()

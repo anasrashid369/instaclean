@@ -17,7 +17,8 @@ contact Instagram. If no browser can be launched, they are skipped (not failed).
 
 | Date | Python | Result | Lint |
 |---|---|---|---|
-| 2026-12-24 | 3.11.9 (Windows 11) | **168 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge); release build launch-checked | ruff: all checks passed |
+| 2026-12-24 (v1.1.0) | 3.11.9 (Windows 11) | **174 passed**, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge); v1.1.0 build launch-checked; visual QA at 4 sizes (VISUAL_QA.md) | ruff: all checks passed |
+| 2026-12-24 (v1.0.0) | 3.11.9 (Windows 11) | 168 passed, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge); release build launch-checked | ruff: all checks passed |
 | 2026-12-23 | 3.11.9 (Windows 11) | 168 passed, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
 | 2026-12-22 | 3.11.9 (Windows 11) | 142 passed, 0 failed, 0 skipped (incl. 5 real-browser tests on Edge) | ruff: all checks passed |
 | 2026-12-21 | 3.11.9 (Windows 11) | 119 passed, 0 failed, 0 skipped (incl. 4 real-browser tests on Edge) | ruff: all checks passed |

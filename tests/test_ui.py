@@ -27,8 +27,8 @@ def demo_window(qtbot, tmp_path):
 
 
 def test_every_page_renders_with_real_data(demo_window):
-    for i, (key, _title, _cls) in enumerate(NAV):
-        demo_window.nav.setCurrentRow(i)
+    for key, *_rest in NAV:
+        demo_window.go(key)
         assert demo_window.current_page() is demo_window.pages[key]
         assert not demo_window.pages[key].dirty
     dash = demo_window.pages["dashboard"]
@@ -367,3 +367,77 @@ def test_template_private_and_reset(demo_window):
     assert not form.profile_box.isChecked()
     with pytest.raises(ValueError):
         form.apply_template("bogus")
+
+
+def test_protected_remove_then_undo_restores_entry(demo_window, monkeypatch):
+    ctx = demo_window.ctx
+    page = demo_window.pages["protected"]
+    demo_window.go("protected")
+    ctx.whitelist.add("demo.undo_me", "family", "keep forever")
+    demo_window.data_changed()
+    page.panel.search.setText("undo_me")
+    page.panel.select_first()
+    assert page.remove_btn.isEnabled() and page.edit_btn.isEnabled()
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    page._remove()
+    assert not ctx.whitelist.is_protected("demo.undo_me")
+    assert demo_window.toast.action.isVisibleTo(demo_window.toast)
+    demo_window.toast._run_action()
+    entry = next(e for e in ctx.whitelist.list() if e.username == "demo.undo_me")
+    assert (entry.reason, entry.note) == ("family", "keep forever")
+
+
+def test_review_approve_can_be_undone_from_toast(demo_window):
+    ctx = demo_window.ctx
+    page = demo_window.pages["review"]
+    demo_window.go("review")
+    page.queue.table.selectRow(0)
+    target = page.queue.selected_rows()[0]
+    page._act(page.queue, ReviewAction.APPROVE)
+    assert ctx.queries.account(target.id).review_state == ReviewState.APPROVED
+    demo_window.toast._run_action()
+    assert ctx.queries.account(target.id).review_state == ReviewState.PENDING
+
+
+def test_table_protect_from_context_menu_and_undo(demo_window):
+    from app.ui.pages.accounts import account_menu
+
+    ctx = demo_window.ctx
+    page = demo_window.pages["non_followers"]
+    demo_window.go("non_followers")
+    row = next(r for r in page.panel.model.rows if not r.protected)
+    items = [i for i in account_menu(page, [row]) if i]
+    protect = next(i for i in items if i[0].startswith("Protect"))
+    protect[2]()
+    assert ctx.whitelist.is_protected(row.username)
+    demo_window.toast._run_action()
+    assert not ctx.whitelist.is_protected(row.username)
+
+
+def test_dashboard_recent_activity_lists_real_events(demo_window):
+    events = demo_window.ctx.queries.recent_events(10)
+    assert events and len(events) <= 10
+    assert events == sorted(events, key=lambda e: e.at, reverse=True)
+    assert any(e.kind == "import" for e in events)
+
+
+def test_theme_assets_resolve():
+    from app.ui import theme
+
+    assert (theme.asset_dir() / "app.ico").is_file()
+    for name in ("layout-dashboard", "shield-check", "trash-2", "copy"):
+        assert not theme.icon(name, theme.T.text).isNull()
+    assert "Inter" in theme.load_fonts()
+
+
+def test_search_escape_clears_then_returns_focus(demo_window, qtbot):
+    from PySide6.QtCore import Qt
+
+    page = demo_window.pages["non_followers"]
+    demo_window.go("non_followers")
+    field = page.panel.search
+    field.setText("bold")
+    qtbot.keyClick(field, Qt.Key.Key_Escape)
+    assert field.text() == ""
+    assert page.panel.proxy.rowCount() == page.panel.model.rowCount()
+    assert field.escape_target is page.panel.table

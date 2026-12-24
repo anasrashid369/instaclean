@@ -10,6 +10,10 @@
 `python` `pyside6` `qt` `desktop-app` `windows` `sqlite` `sqlalchemy` `pydantic` `playwright`
 `instagram` `data-export` `privacy` `local-first` `pytest` `pyinstaller`
 
+## Release v1.1.0
+Release notes: [RELEASE_NOTES_v1.1.0.md](RELEASE_NOTES_v1.1.0.md). Attach
+`InstaClean-1.1.0-win64.zip` (the zipped `dist/InstaClean` folder).
+
 ## Release v1.0.0
 Release notes: [RELEASE_NOTES_v1.0.0.md](RELEASE_NOTES_v1.0.0.md). Attach
 `InstaClean-1.0.0-win64.zip` (the zipped `dist/InstaClean` folder).
