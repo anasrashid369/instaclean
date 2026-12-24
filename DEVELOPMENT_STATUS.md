@@ -112,4 +112,4 @@ Legend: ✅ done & tested · 🟡 done, needs more testing/polish · ⏳ planned
 1. Optional: install CPython 3.12 (`winget install Python.Python.3.12`) and recreate the venv
    to match the spec's 3.12+ requirement. Code is already compatible.
 2. Run Git commands from the delivery report (I do not commit or push).
-3. Approve the MIT license draft before publishing.
+3. ~~Approve the MIT license~~: approved by the owner on 2026-12-24.

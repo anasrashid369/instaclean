@@ -6,7 +6,7 @@
 - [x] Demo mode uses `demo.*` synthetic usernames in a separate database
 - [x] Run `git status` and confirm no `.sqlite3`, `.zip`, `data/` or `exports/` files are staged (checked 2026-12-24: real DB, logs and browser profile are ignored)
 - [x] Screenshots taken **from demo mode only** and saved in `docs/screenshots/`
-- [ ] LICENSE (MIT draft) approved by the owner
+- [x] LICENSE (MIT) approved by the owner (2026-12-24)
 
 ## Documentation
 - [x] README: overview, features, architecture, stack, install, usage, demo, security,
@@ -15,7 +15,7 @@
 - [x] TESTING.md with requirement → test map
 - [x] CHANGELOG.md
 - [x] DEVELOPMENT_STATUS.md
-- [x] docs/GITHUB.md: description, topics, commit plan, release notes draft
+- [x] docs/GITHUB.md: description, topics, release instructions
 - [x] Screenshots embedded in README (6 pages)
 
 ## Quality gates
